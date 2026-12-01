@@ -16,6 +16,8 @@ const (
 	maxShrinkSteps     = 200_000
 	redistributeWindow = 16
 	maxDeleteRun       = 8
+	maxJointSiblings   = 32
+	jointWindow        = 32
 )
 
 // shrinker minimizes a failing choice sequence. Every pass proposes
@@ -220,7 +222,11 @@ func (s *shrinker) run() {
 			}
 		}
 		if !changed {
-			return
+			// The joint passes try many candidates, so they run only when
+			// every other pass is stuck.
+			if !s.deleteSpansShifting() && !s.deleteSpanPairs() || s.exhausted() {
+				return
+			}
 		}
 	}
 }
@@ -270,6 +276,176 @@ func (s *shrinker) deleteSpans() bool {
 		}
 	}
 	return progress
+}
+
+// deleteSpansShifting deletes an element of a collection, such as a
+// command of a stateful program, and in the same candidate moves one other
+// number choice by one. A later choice that indexes into what the earlier
+// elements built, such as SampledFrom over a model, selects another value
+// once an element before it is gone; the failure then survives only when
+// the deletion and the shift of the index happen together, which neither
+// deleteSpans nor minimizeChoices can do on its own (issue #1). Deleting an
+// element that added to the collection needs the index one lower, deleting
+// one that removed from it needs it one higher. An earlier choice may need
+// the move instead: when the deleted element is what made two values
+// differ, an earlier value has to change for the failure to survive.
+// Later choices are tried first, nearest first, then earlier ones, each
+// within jointWindow choices of the deleted span. Only groups of at most
+// maxJointSiblings siblings take part, which bounds the candidates of a
+// case that no pass can shrink further.
+func (s *shrinker) deleteSpansShifting() bool {
+	progress := false
+	idx := s.spansByStartDesc()
+	elem := s.collectionElements()
+	for k := 0; k < len(idx) && !s.exhausted(); k++ {
+		if !elem[idx[k]] {
+			continue
+		}
+		sp := s.cur.spans[idx[k]]
+		start, end := int(sp.start), int(sp.end)
+		if s.deleteShifting(start, end) {
+			progress = true
+			idx = s.spansByStartDesc()
+			elem = s.collectionElements()
+			k = s.firstStartBelow(idx, start) - 1
+		}
+	}
+	return progress
+}
+
+// deleteShifting tries the candidates of deleteSpansShifting for the span
+// [start, end) and reports whether one was accepted.
+func (s *shrinker) deleteShifting(start, end int) bool {
+	cur := s.cur.choices
+	var positions []int
+	for j := end; j < len(cur) && j < end+jointWindow; j++ {
+		positions = append(positions, j)
+	}
+	for j := start - 1; j >= 0 && j >= start-jointWindow; j-- {
+		positions = append(positions, j)
+	}
+	for _, j := range positions {
+		if s.cur.metas[j].kind == kindFlag || s.frozenAt(j) {
+			continue
+		}
+		at := j
+		if j >= end {
+			at -= end - start
+		}
+		for _, d := range []int64{-1, 1} {
+			if s.exhausted() {
+				return false
+			}
+			v, ok := shiftChoice(cur[j], s.cur.metas[j], d)
+			if !ok || v == cur[j] {
+				continue
+			}
+			cand := slices.Concat(cur[:start], cur[end:])
+			cand[at] = v
+			if s.try(cand) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// shiftChoice returns the choice for the value d away from the value of
+// choice u, or false when there is none. A plain choice moves by d; a zigzag
+// choice moves its offset from the center by d.
+func shiftChoice(u uint64, m choiceMeta, d int64) (uint64, bool) {
+	if m.kind != kindZigzag {
+		switch {
+		case d < 0 && u > 0:
+			return u - 1, true
+		case d > 0 && u < math.MaxUint64:
+			return u + 1, true
+		}
+		return 0, false
+	}
+	off := offsetOf(u, m)
+	if (d < 0 && off == math.MinInt64) || (d > 0 && off == math.MaxInt64) {
+		return 0, false
+	}
+	return choiceOf(off+d, m), true
+}
+
+// deleteSpanPairs removes two sibling spans of the same label that are not
+// adjacent, such as a stateful command that adds an element and a later one
+// that removes it again. Deleting either one alone changes what the commands
+// between them see, while deleting both leaves the rest of the program as
+// it was. Groups of more than maxJointSiblings siblings are skipped, since
+// the number of pairs grows with the square of the group.
+func (s *shrinker) deleteSpanPairs() bool {
+	progress := false
+restart:
+	for !s.exhausted() {
+		spans := s.cur.spans
+		type siblings struct {
+			label  string
+			parent int32
+		}
+		groups := make(map[siblings][]int)
+		var order []siblings
+		for i, sp := range spans {
+			if sp.end <= sp.start || int(sp.end) > len(s.cur.choices) || s.insideNoShrink(i) {
+				continue
+			}
+			g := siblings{sp.label, sp.parent}
+			if _, seen := groups[g]; !seen {
+				order = append(order, g)
+			}
+			groups[g] = append(groups[g], i)
+		}
+		for _, g := range order {
+			sib := groups[g]
+			if len(sib) < 3 || len(sib) > maxJointSiblings {
+				continue
+			}
+			for b := len(sib) - 1; b >= 2; b-- {
+				for a := b - 2; a >= 0; a-- {
+					first, second := spans[sib[a]], spans[sib[b]]
+					cur := s.cur.choices
+					cand := slices.Concat(cur[:first.start], cur[first.end:second.start], cur[second.end:])
+					if s.try(cand) {
+						progress = true
+						continue restart
+					}
+					if s.exhausted() {
+						return progress
+					}
+				}
+			}
+		}
+		return progress
+	}
+	return progress
+}
+
+// collectionElements reports, for every span, whether it can be deleted as
+// an element of a collection: it is not empty, not inside a NoShrink span,
+// and it belongs to a group of two to maxJointSiblings sibling spans with
+// the same label.
+func (s *shrinker) collectionElements() []bool {
+	spans := s.cur.spans
+	type siblings struct {
+		label  string
+		parent int32
+	}
+	count := make(map[siblings]int)
+	ok := make([]bool, len(spans))
+	for i, sp := range spans {
+		if sp.end > sp.start && int(sp.end) <= len(s.cur.choices) && !s.insideNoShrink(i) {
+			ok[i] = true
+			count[siblings{sp.label, sp.parent}]++
+		}
+	}
+	for i, sp := range spans {
+		if n := count[siblings{sp.label, sp.parent}]; n < 2 || n > maxJointSiblings {
+			ok[i] = false
+		}
+	}
+	return ok
 }
 
 // deleteSpanRuns removes runs of two to maxDeleteRun adjacent sibling spans

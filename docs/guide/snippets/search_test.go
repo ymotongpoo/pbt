@@ -38,7 +38,7 @@ var scanWorkProperty = func(t *pbt.T) {
 func TestSearchFindsExpensiveScan(t *testing.T) {
 	report := failureReport(t, "TestScanWork", scanWorkProperty, pbt.Seed(1))
 	mustContain(t, report, "utility comparisons = 21", "scan used 21 comparisons, limit 20",
-		"property failed after 194 passed checks and 213 shrink steps (size 42)",
+		"property failed after 194 passed checks and 306 shrink steps (size 42)",
 		"xs (SliceOfN(IntRange(0, 9), 0, 10)) = []int{0, 1, 2, 3, 5, 4, 4}")
 }
 
