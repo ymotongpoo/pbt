@@ -5,7 +5,7 @@ When a case fails, pbt looks for a simpler case that fails in the same way, and 
 
 ## How a case shrinks
 
-Every value a property draws is a function of a sequence of choices, and pbt records that sequence for each case. The shrinker edits the sequence: it deletes the choices that belong to one draw, lowers numbers, moves a group of choices toward an earlier alternative, reorders elements, and then regenerates the values from the edited sequence. A candidate replaces the current case when the property still fails and the sequence is shorter, or as long and lexicographically smaller. The shrinker also lowers the choice that picks an alternative, and a length that a generator draws before its elements. The new value can then take fewer choices than the old one. The shrinker reconnects the choices that followed the old value, so the draws after it keep their values. The passes repeat until none of them makes progress or the shrink time, 30 seconds by default, runs out.
+Every value a property draws is a function of a sequence of choices, and pbt records that sequence for each case. The shrinker edits the sequence: it deletes the choices that belong to one draw, lowers numbers, moves a group of choices toward an earlier alternative, reorders elements, and then regenerates the values from the edited sequence. A candidate replaces the current case when the property still fails and the sequence is shorter, or as long and lexicographically smaller. The shrinker also lowers the choice that picks an alternative, and a length that a generator draws before its elements. The new value can then take fewer choices than the old one. The shrinker reconnects the choices that followed the old value, so the draws after it keep their values. When every other pass is stuck, the shrinker deletes one element of a collection and moves one other number by one in the same candidate, and deletes two elements of the same collection that are not adjacent. A later draw that picks from what earlier draws built, such as a command that picks an earlier result with `SampledFrom`, needs these: deleting an earlier element shifts what the same choice picks. The passes repeat until none of them makes progress or the shrink time, 30 seconds by default, runs out.
 
 Because the shrinker works on choices and not on values, nothing special is needed for a value built by `Map` or `Bind`: the shrinker edits the choices underneath and the function regenerates the value. The direction of the search follows from what each generator does with small choices.
 
@@ -88,7 +88,7 @@ Running it with `Seed(1)` and `MaxFailures(2)` produces:
 [pbt] s (StringOf(SampledFrom(10 values))) = "0"
 [pbt] error: parsePort("0"): accepted invalid port
 [pbt] reproduce: go test -run 'TestNamedPort' -pbt.seed=0x1 -pbt.failures=2
-[pbt] failure 2 of 2: property failed after 6 passed checks and 90 shrink steps (size 8)
+[pbt] failure 2 of 2: property failed after 6 passed checks and 108 shrink steps (size 8)
 [pbt] failure was named "rejected valid port"
 [pbt] s (StringOf(SampledFrom(10 values))) = "7000"
 [pbt] error: parsePort("7000"): rejected valid port

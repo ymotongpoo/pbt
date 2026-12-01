@@ -157,7 +157,7 @@ Goは実行中の関数を中断できないので、`Deadline` はプロパテ�
 [pbt] s (StringOf(SampledFrom(10 values))) = "0"
 [pbt] error: parsePort("0") accepted 0
 [pbt] reproduce: go test -run 'TestPort' -pbt.seed=0x1 -pbt.failures=2
-[pbt] failure 2 of 2: property failed after 6 passed checks and 90 shrink steps (size 8)
+[pbt] failure 2 of 2: property failed after 6 passed checks and 108 shrink steps (size 8)
 [pbt] s (StringOf(SampledFrom(10 values))) = "7000"
 [pbt] error: parsePort("7000") rejected a valid port
 [pbt] reproduce: go test -run 'TestPort' -pbt.seed=0x1 -pbt.failures=2

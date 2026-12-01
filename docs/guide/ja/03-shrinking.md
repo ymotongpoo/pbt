@@ -15,6 +15,10 @@
 縮小器は、選択肢を選ぶ選択と、生成器が要素より先に取り出す長さも下げます。
 その結果、新しい値が古い値より少ない選択で済むことがあります。
 縮小器は古い値の後に続いていた選択をつなぎ直すので、その後の取り出しは値を保ちます。
+ほかのすべての操作が進まなくなると、縮小器はコレクションの要素を1つ削除し、同じ候補の中でほかの数を1つだけ1ずらします。
+また、同じコレクションの隣り合わない要素を2つまとめて削除します。
+前の取り出しで組み立てたものから選ぶ後の取り出し、たとえば `SampledFrom` で前の結果を選ぶコマンドには、この操作が必要です。
+前の要素を削除すると、同じ選択が選ぶものがずれるからです。
 どの操作も進まなくなるか、縮小の時間（デフォルトで30秒）を使い切るまで、操作を繰り返します。
 
 縮小器は値ではなく選択に対して働くので、`Map` や `Bind` で組んだ値のために特別な準備は要りません。
@@ -134,7 +138,7 @@ PropErの `sampleshrink` と同じです。
 [pbt] s (StringOf(SampledFrom(10 values))) = "0"
 [pbt] error: parsePort("0"): accepted invalid port
 [pbt] reproduce: go test -run 'TestNamedPort' -pbt.seed=0x1 -pbt.failures=2
-[pbt] failure 2 of 2: property failed after 6 passed checks and 90 shrink steps (size 8)
+[pbt] failure 2 of 2: property failed after 6 passed checks and 108 shrink steps (size 8)
 [pbt] failure was named "rejected valid port"
 [pbt] s (StringOf(SampledFrom(10 values))) = "7000"
 [pbt] error: parsePort("7000"): rejected valid port

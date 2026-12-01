@@ -59,7 +59,7 @@ func TestSignatureSeparatesCauses(t *testing.T) {
 	t.Logf("reports:\n%s", reports)
 	mustContain(t, reports,
 		"failure 1 of 2: property failed after 6 passed checks and 9 shrink steps (size 4)",
-		"failure 2 of 2: property failed after 6 passed checks and 90 shrink steps (size 8)",
+		"failure 2 of 2: property failed after 6 passed checks and 108 shrink steps (size 8)",
 		`failure was named "accepted invalid port"`, `failure was named "rejected valid port"`,
 		`parsePort("0"): accepted invalid port`, `parsePort("7000"): rejected valid port`)
 }

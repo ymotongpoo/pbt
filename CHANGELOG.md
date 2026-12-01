@@ -5,6 +5,22 @@ The notable changes of pbt are recorded here. The format follows
 [Semantic Versioning](https://semver.org/) with a major version of 0, so a
 minor version may change the API.
 
+## Unreleased
+
+### Fixed
+
+- Shrinking a stateful program stopped at a local minimum when a later
+  command picked an earlier result with `SampledFrom(model)`: deleting an
+  earlier command made the same index pick another result, and the failure
+  disappeared (#1). When every other pass is stuck, the shrinker now
+  deletes an element of a collection and moves one other number choice by
+  one in the same candidate, and deletes two sibling elements that are not
+  adjacent, such as a command that adds to the model and a later one that
+  removes it. The store of #1 now shrinks to its 5-command program for
+  every seed tried, 1000 of 1000 against 18 of 50 before. Counterexamples
+  that were already minimal stay the same, but a report may count more
+  shrink steps.
+
 ## 0.5.3 - 2026-11-25
 
 ### Fixed
