@@ -158,6 +158,19 @@ that the protected draws form an unchanged subsequence of those in the
 previous case. This allows a collection to drop protected elements without
 letting deleted or shifted choices regenerate a retained element differently.
 
+A later choice can index into what earlier choices built. A stateful
+command that picks an earlier result with `SampledFrom(model)` is the common
+case: deleting an earlier command makes the same index pick another result,
+and the failure disappears unless the index moves by one in the same
+candidate. Deleting a command that adds an element and a later one that
+removes it again has the same problem when either is deleted alone. When
+every other pass is stuck, two joint passes run: one deletes an element of
+a collection (a span with a sibling of the same label) and moves one other
+number choice within 32 choices of it by one, later choices first, and
+one deletes two sibling spans of the same label that are not adjacent. Both
+take only groups of at most 32 siblings. They run only when the other passes are stuck because they try
+many candidates, most of which fail.
+
 The runner records the property's outcome before running cleanup callbacks
 and records each callback's outcome separately. Failures take precedence over
 discards, including across the sub-properties of a `Conjunction`; cleanup
