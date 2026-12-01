@@ -53,6 +53,8 @@ The report shows the program, the history of the run and the model state before 
 
 The first failing sequence had several issues and closes. The shrinker removed commands one by one, regenerating the following commands from the new model state and checking their preconditions, until three remained: the shortest program that shows the leak. The failure is keyed by the check and the command, "postcondition of open", so shrinking does not trade it for a different failure.
 
+A command that picks an earlier result with `SampledFrom(model)` draws an index into the model. Deleting an earlier command shifts the model, and the same index then picks another result. When removing commands one by one gets stuck, the shrinker deletes a command and moves such an index by one in the same step, and deletes a command that adds to the model together with a later one that removes it again.
+
 ## Finding the step that caused a failure
 
 The command that detects a failure can run long after the command that caused it. `Causality(n)` or `-pbt.causality=n` samples continuations of the first failing program before shrinking. The default, zero, disables this analysis.
