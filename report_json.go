@@ -4,6 +4,7 @@
 package pbt
 
 import (
+	"bytes"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -75,6 +76,7 @@ var flagJSON = flag.String("pbt.json", "", "append a JSON run report to this fil
 //     (Minimize negates values).
 //
 // Non-finite statistics or objective numbers are strings: "NaN", "+Inf", "-Inf".
+// Strings are not HTML-escaped: <, > and & appear as themselves.
 // Empty collections are emitted as [] or {}. Errors before seed selection leave
 // seed at its configured value. A report records this invocation's outcome,
 // independently of other errors already reported by the enclosing test.
@@ -404,12 +406,16 @@ func jsonNumber(v float64) any {
 
 var jsonFileMu sync.Mutex
 
+// appendJSONLine writes value as one line. HTML escaping is off, so that
+// Go renderings such as <nil> and &T{...} read as the text report prints them.
 func appendJSONLine(path string, value any) error {
-	line, err := json.Marshal(value)
-	if err != nil {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(value); err != nil {
 		return err
 	}
-	line = append(line, '\n')
+	line := buf.Bytes()
 	jsonFileMu.Lock()
 	defer jsonFileMu.Unlock()
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)

@@ -609,3 +609,24 @@ func TestReportJSONReplayFileAbsoluteAndRelative(t *testing.T) {
 		t.Fatalf("saved_cases = %+v, want %+v; calls = %d, want 2", r.SavedCases, want, calls)
 	}
 }
+
+func TestReportJSONDoesNotEscapeHTML(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "report.jsonl")
+	type point struct{ X int }
+	Check(&fakeTB{name: t.Name()}, func(pt *T) {
+		p := Just(&point{1}).Draw(pt, "p")
+		var err error
+		pt.Fatalf("%#v %v <&>", p, err)
+	}, Seed(1), Checks(1), NoSave(), ReportJSON(path))
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	line := string(data)
+	if strings.Contains(line, `\u003c`) || strings.Contains(line, `\u0026`) || !strings.Contains(line, `"&pbt.point{X:1} <nil> <&>"`) {
+		t.Fatalf("expected unescaped <, > and &: %s", line)
+	}
+	if r := readReports(t, path)[0]; len(r.Failures) != 1 || r.Failures[0].Messages[0] != "&pbt.point{X:1} <nil> <&>" {
+		t.Fatalf("decoded report differs: %+v", r.Failures)
+	}
+}
