@@ -81,6 +81,27 @@ Goは `Map` や `Frequency` の呼び出しでは型引数を推論しますが�
 [pbt] reproduce: go test -run 'TestQueue' -pbt.seed=0x1
 ```
 
+JSONの報告では、同じ失敗を構造化データとして読めます。
+次は `TestQueueJSONReport` が出力した `failures[0].stateful` で、実行とケースの残りのフィールドは省いています。
+
+```json
+{
+  "mode": "sequential",
+  "failure": "postcondition",
+  "branch": 0,
+  "step": 3,
+  "command": "open()",
+  "error": "1 open tickets, want 0",
+  "history": [
+    {"step": 1, "var": "var1", "call": "issue()", "result": "1", "panic": null},
+    {"step": 2, "var": "var2", "call": "close(var1)", "result": "<nil>", "panic": null},
+    {"step": 3, "var": "var3", "call": "open()", "result": "1", "panic": null}
+  ],
+  "branches": [],
+  "model_state": "[]"
+}
+```
+
 最初に失敗した列には、発行とクローズが何回も含まれていました。
 縮小器はコマンドを1つずつ取り除き、そのたびに後続のコマンドを新しいモデル状態から再生成して事前条件を検査し、3つが残るまで続けました。
 漏れを示す最短のプログラムです。

@@ -1,5 +1,5 @@
 # Testing a project with an agent
-<!-- summary: A workflow for coding agents: derive properties from the project's contract, choose oracles and generators, inspect distributions, run longer searches, replay and triage failures, and report bugs with evidence. -->
+<!-- summary: A workflow for coding agents: derive properties from the project's contract, choose oracles and generators, inspect distributions, check that properties catch planted bugs, run longer searches, replay and triage failures, and report bugs with evidence. -->
 
 Start with a small set of properties whose failures would matter to the project. Keep each property, its source of expected behaviour, and its results together. A useful result is a reproducible disagreement with the project's contract, supported by a test that preserves the evidence.
 
@@ -36,6 +36,18 @@ Generate [command sequences](05-stateful.md) for stateful code. Independent call
 
 Measure the distribution with [Classify, Cover and CheckCoverage](02-distribution.md). Label important operations and boundary cases. Require a minimum share when missing that class would invalidate the experiment. Inspect health warnings before increasing the number of checks. Enable `WarnHealth(HealthDuplicate)` when repeated choices would waste a large search.
 
+## Check that the property can fail
+
+Before trusting a pass, plant a bug and confirm that the property fails for the expected reason. Pass the implementation as a parameter, as [`queueProperty(newQueue)`](05-stateful.md#reading-a-failure) does. Keep the bug in test code. The leaky queue is a mutant that wraps the real queue and changes only how it closes a ticket. Try at least one mutant per oracle. A passing property is weak evidence until you show that its oracle can catch a bug.
+
+Keep the check in the suite with a recorder that implements `pbt.TB`. Run the mutant through it and assert that it captured the expected failure. `NoSave` keeps the planted failure out of `testdata/pbt`.
+
+<!-- snippet: agents_test.go#check-mutant -->
+
+If an assertion runs only when a condition holds, record that condition with `Cover` before the branch, on every case. Set a positive minimum share and enable `CheckCoverage` so that a run fails if the assertion never runs. See [Checking coverage](02-distribution.md#checking-coverage).
+
+Keep the oracle independent. Computing the expected value with the same algorithm can repeat the implementation's mistakes. Use one of the independent checks in [Choose an oracle](#choose-an-oracle).
+
 ## Run in stages
 
 First compile and run the affected package with the default 100 checks. Inspect the statistics and any warnings. Then increase the case count and try several recorded seeds. The following commands assume a property named `TestQueue` in the current package:
@@ -49,7 +61,7 @@ go test -count=1 -run '^TestQueue$' -pbt.checks=1000000 -pbt.budget=30s -pbt.see
 
 [Budget](04-properties.md#time-budgets) caps search time, while the case limit can end it earlier. For targeted properties, increase `-pbt.searchsteps`. Neither setting interrupts a blocked call.
 
-Use `-pbt.failures=3` to collect several causes in one run. Assign stable [Signature names](03-shrinking.md#the-failure-stays-the-same) when causes share an assertion site. Read `-pbt.json=runs.jsonl` for structured run results instead of parsing console text. Use `-pbt.observe=observations` for [OpenPBTStats records that Tyche reads](04-properties.md#machine-readable-output).
+Use `-pbt.failures=3` to collect several causes in one run. Assign stable [Signature names](03-shrinking.md#the-failure-stays-the-same) when causes share an assertion site. Read `failures[].messages`, `failures[].stateful` and `saved_cases` from `-pbt.json=runs.jsonl`. These fields give you the assertions' messages, command history and replay outcomes without parsing the console. Use `-pbt.observe=observations` for [OpenPBTStats records that Tyche reads](04-properties.md#machine-readable-output).
 
 Try [CoverageGuided](08-targeted.md#searching-with-code-coverage) when nested comparisons make random progress difficult:
 
@@ -61,7 +73,9 @@ Select the packages under test with `-coverpkg`. Run the property alone and avoi
 
 ## Investigate a failure
 
-Keep the saved case under `testdata/pbt` and run the report's `reproduce:` command. Use `-pbt.replay=FILE` to replay a particular saved case. Record the Go, pbt and project versions: generator changes can change the meaning of saved choices. Inspect a `HealthStale` warning before treating replay as the original input.
+Read `failures[].messages` and `failures[].stateful` in the JSON report to find what failed and which commands ran. Keep the saved case under `testdata/pbt` and run `failures[].reproduce`. Use `-pbt.replay=FILE` to replay a particular saved case. Record the Go, pbt and project versions because generator changes can change the meaning of saved choices.
+
+After a fix, find the file in `saved_cases` and confirm that its `status` is `passes`. Check `stale` as well. If it is true, the replay's draws differ from the saved comments. Recover the original input and test it explicitly before counting the replay as evidence of the fix.
 
 Add the minimal input to an ordinary regression test when that makes the defect easier to inspect. Confirm that it fails against the unchanged code. For a sequential stateful failure, [Causality](05-stateful.md#finding-the-step-that-caused-a-failure) can suggest an earlier command that made the failure likely. Its sampled rates guide investigation; they do not establish the cause by themselves.
 

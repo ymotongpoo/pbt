@@ -221,12 +221,39 @@ pbtを更新した後は、再帰的な型に `Make` を使うプロパティの
 | `test`、`seed`、`kind`、`status`、`errors` | テスト名、16進数のシード、`check` か `exists`、結果、エラーメッセージ |
 | `checks_passed`、`rejected`、`discards` | 探索の件数。再実行と縮小は含まない。`rejected` は失敗した候補の数 |
 | `budget_exhausted`、`durations_seconds` | 時間で探索が終わったか。全体、探索、縮小の所要時間 |
-| `failures`、`witness` | 失敗の識別子、描画した取り出し、保存先のパス、再現のコマンド。`witness` は `CheckExists` が成功したときだけ |
+| `failures`、`witness` | `identity`、`headline`、`draws`、`saved_path`、`reproduce`、`messages`、`logs`、`panic`、`stateful` を持つケース |
+| `saved_cases` | `path`、`source`、`status`、`identity`、`stale`、`error` を持つ再実行の記録 |
 | `health`、`statistics`、`objectives` | 診断、ラベル、カバレッジの要求、測定値、最良の効用 |
 
 `status` は `passed`、`failed`、`gave_up`、`no_witness`、`error` のどれかです。
 取り出しの値は描画した文字列で、`ReportLimit` と `ReportDepth` に従います。
 有限でない数は、文字列の `NaN`、`+Inf`、`-Inf` で表します。
+文字列はHTML向けにエスケープしないので、`<nil>` や `&T{...}` はテキストの報告と同じ形で現れます。
+
+`witness` は `CheckExists` が成功したときだけ現れます。
+ケースの `messages` と `logs` には、`OnFail` の出力も含めて、報告のエラーとログの行がそれぞれ順に入ります。
+pbtは報告するケースごとにコールバックを1回、JSONを組み立てる前に実行します。
+`panic` は `null` か、テキストの報告に載る値の文字列 `value` とスタックフレーム `frames` を持ちます。
+
+`stateful` は `null` か、最初のステートフルな失敗を記録したオブジェクトです。
+`mode` は `sequential` か `parallel` です。
+`failure` は `precondition`、`postcondition`、`panic`、`no_interleaving` のどれかです。
+`branch` と `step` の番号は1から始まり、該当しない場合は0です。
+`command` は呼び出しの形で、`error` はエラー、`model_state` はログに載るモデル状態か `null` です。
+`history` は逐次実行の呼び出しか並行実行の前段を、`branches` は実行した枝ごとの履歴を持ちます。
+履歴の各要素には `step`、`var`、`call`、`result`、`panic` が入ります。
+パニックした呼び出しでは `result` が空になり、`panic` に値の文字列が入ります。
+それ以外では `panic` は `null` です。
+`stateful` の結果、パニックの値、エラー、モデル状態には `ReportLimit` が適用されます。
+
+`saved_cases` には、明示的に指定した再実行（`source: "replay"`）が先に入り、続いてテストデータのディレクトリのファイル（`source: "testdata"`）がファイル名順に入ります。
+明示的に指定したファイルが同じディレクトリにあっても、1つのパスは1度だけ載ります。
+`NoReplay` はディレクトリを対象から外し、`CheckExists` は空の配列を出力します。
+ケースの `status` は `fails`（失敗）、`passes`（通過）、`discarded`（プロパティか生成器が破棄）、`invalid`（読み取りか復号に失敗）、`not_replayed`（失敗数の上限に達した後に列挙）のどれかです。
+`fails` の場合だけ `identity` に失敗の識別子が入り、`invalid` の場合だけ `error` にエラーが入ります。
+それぞれ、ほかの状態では空文字列です。
+`stale` は、再実行の取り出しが保存済みのコメントと `HealthStale` の比較で食い違うことを示し、ヘルスチェックが無効でも設定されます。
+自動で再実行したケースが通過すると、`Verbose` または `-pbt.v` は `[pbt] saved counterexample <path> passes; go test replays it until the file is deleted` と1行出力します。
 
 <!-- snippet: run_output_test.go#machine-output -->
 

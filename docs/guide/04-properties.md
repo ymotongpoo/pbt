@@ -141,10 +141,17 @@ The comparison uses rendered text, not deep equality. Truncation can hide change
 | `test`, `seed`, `kind`, `status`, `errors` | test name, hexadecimal seed, `check` or `exists`, outcome and error messages |
 | `checks_passed`, `rejected`, `discards` | search counts, excluding replay and shrinking; `rejected` counts failing candidates |
 | `budget_exhausted`, `durations_seconds` | whether time ended the search, plus total, search and shrink durations |
-| `failures`, `witness` | failure identities, rendered draws, saved paths and reproduction commands; `witness` appears only after successful `CheckExists` |
+| `failures`, `witness` | case objects with `identity`, `headline`, `draws`, `saved_path`, `reproduce`, `messages`, `logs`, `panic` and `stateful` |
+| `saved_cases` | replay records with `path`, `source`, `status`, `identity`, `stale` and `error` |
 | `health`, `statistics`, `objectives` | diagnostics, labels, coverage requirements, measurements and best utilities |
 
-`status` is `passed`, `failed`, `gave_up`, `no_witness` or `error`. Draw values are rendered strings and follow `ReportLimit` and `ReportDepth`. Non-finite numbers use the strings `NaN`, `+Inf` and `-Inf`.
+`status` is `passed`, `failed`, `gave_up`, `no_witness` or `error`. Draw values are rendered strings and follow `ReportLimit` and `ReportDepth`. Non-finite numbers use the strings `NaN`, `+Inf` and `-Inf`. Strings are not HTML-escaped, so `<nil>` and `&T{...}` appear as the text report prints them.
+
+`witness` appears only when `CheckExists` succeeds. Each case's `messages` and `logs` hold the report's error and log lines in order, including output from `OnFail`. The callbacks run once per reported case, before pbt builds its JSON. The `panic` field is null or holds the rendered `value` and stack `frames` from the text report.
+
+`stateful` is null or describes the first stateful failure. Its `mode` is `sequential` or `parallel`. Its `failure` is `precondition`, `postcondition`, `panic` or `no_interleaving`. It gives the `branch` and `step` (numbered from 1, or 0 when inapplicable), the `command` in call form, the `error`, and the logged `model_state` or null. The `history` holds sequential calls or the parallel prefix. The `branches` hold one history per branch that ran. Each history entry has `step`, `var`, `call`, `result` and `panic`. A panic leaves `result` empty and puts the rendered value in `panic`. Otherwise `panic` is null. In `stateful`, `ReportLimit` applies to results, panic values, errors and model states.
+
+`saved_cases` lists an explicit replay first (`source: "replay"`), then files in the testdata directory in filename order (`source: "testdata"`). A path appears once, even when an explicit replay also occurs in that directory. `NoReplay` omits the directory. `CheckExists` emits an empty array. A case's `status` is `fails`, `passes`, `discarded` (by the property or generator), `invalid` (could not read or decode the file) or `not_replayed` (listed after reaching the failure limit). Only `fails` supplies a failure `identity`, and only `invalid` supplies an `error`. The strings are empty for other statuses. `stale` means the replay differs from the saved draw comments under the `HealthStale` comparison, even if that check is disabled. For each passing automatic replay, `Verbose` or `-pbt.v` logs `[pbt] saved counterexample <path> passes; go test replays it until the file is deleted`.
 
 <!-- snippet: run_output_test.go#machine-output -->
 

@@ -51,6 +51,26 @@ The report shows the program, the history of the run and the model state before 
 [pbt] reproduce: go test -run 'TestQueue' -pbt.seed=0x1
 ```
 
+The JSON report carries the same failure as structured data. This is the `failures[0].stateful` object from `TestQueueJSONReport`, with the rest of the run and case omitted.
+
+```json
+{
+  "mode": "sequential",
+  "failure": "postcondition",
+  "branch": 0,
+  "step": 3,
+  "command": "open()",
+  "error": "1 open tickets, want 0",
+  "history": [
+    {"step": 1, "var": "var1", "call": "issue()", "result": "1", "panic": null},
+    {"step": 2, "var": "var2", "call": "close(var1)", "result": "<nil>", "panic": null},
+    {"step": 3, "var": "var3", "call": "open()", "result": "1", "panic": null}
+  ],
+  "branches": [],
+  "model_state": "[]"
+}
+```
+
 The first failing sequence had several issues and closes. The shrinker removed commands one by one, regenerating the following commands from the new model state and checking their preconditions, until three remained: the shortest program that shows the leak. The failure is keyed by the check and the command, "postcondition of open", so shrinking does not trade it for a different failure.
 
 A command that picks an earlier result with `SampledFrom(model)` draws an index into the model. Deleting an earlier command shifts the model, and the same index then picks another result. When removing commands one by one gets stuck, the shrinker deletes a command and moves such an index by one in the same step, and deletes a command that adds to the model together with a later one that removes it again.
