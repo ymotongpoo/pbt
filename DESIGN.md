@@ -354,6 +354,29 @@ which plays the part of ephyra's STARTUP.md: deciding what correct means,
 choosing oracles, reading failures and deciding what to change when
 nothing fails.
 
+## Reports for agents
+
+The console failure report keeps its format for people reading test logs.
+Agents can read failure details from `ReportJSON`. The new fields are
+additive, so the schema stays at `go.ymotongpoo.com/pbt/report/v1` and
+readers can continue to ignore fields they do not know.
+
+A stateful failure records its kind, command and location with the
+executed history and any logged model state. An agent can identify the
+failing step and follow the results of the commands in each branch
+without inferring their structure from log lines.
+
+`saved_cases` records replay outcomes and whether the draws have changed.
+Saved cases are regression tests, like Go's fuzz corpus. Keep the files
+for later runs, including after a fix. Reporting leaves the corpus
+untouched and replay uses the saved choices as written. Reshrinking saved
+cases is outside this design.
+
+A passing Go assertion such as `if got != want { t.Fatalf(...) }` leaves
+no trace for a health check. `Cover` with `CheckCoverage` can already
+measure how often the assertion is reached. The guide asks the agent to
+run the property against a mutant to check whether its oracle can fail.
+
 ## API sketch
 
 Like rapid, a property draws values from generators inside its body. Go has
@@ -797,7 +820,7 @@ the module path to `go.ymotongpoo.com/pbt/v2`.
 ## Decisions
 
 The first eight decisions date from 2026-10-31, the next five from
-2026-11-24 and the last five from 2026-11-25.
+2026-11-24, the next five from 2026-11-25 and the last four from 2026-12-04.
 
 | Item | Decision |
 | --- | --- |
@@ -819,6 +842,10 @@ The first eight decisions date from 2026-10-31, the next five from
 | Coverage | `CoverageGuided` reads `testing.Coverage` under `go test -cover`. No fault localization and no decoding of the files of `runtime/coverage` |
 | Output for programs | JSON lines and OpenPBTStats files; no network sink |
 | Defaults of the new health checks | `HealthStale` warns by default; `HealthDuplicate` is off until `WarnHealth` or `CheckHealth` names it |
+| Report compatibility | Preserve the console failure format and add fields within `report/v1` |
+| Stateful failures in JSON | Record the failure and command history as structured fields |
+| Saved cases | Report replay outcomes and keep the corpus intact, with no reshrinking |
+| Properties that pass without testing the contract | Measure reachability with `Cover` and test oracles with mutants as described in the guide |
 
 Two items from the review before v0.1.0 stay open.
 
