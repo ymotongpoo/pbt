@@ -348,32 +348,46 @@ func drawCommand(t *T, g CommandGen) (Command, bool) {
 func (p Program) RunSequential(t *T) {
 	env := Env{vals: map[Var]any{}}
 	p.model.reset()
-	runSteps(t, p.model, p.steps, env, nil)
+	runSteps(t, p.model, p.steps, env, "sequential")
 }
 
 // runSteps executes steps in order from the current state of the model and
-// leaves the model in the state they lead to. On any failure it logs the
-// history, preceded by the extra lines (the history of an earlier phase),
-// and fails the case.
-func runSteps(t *T, m model, steps []Step, env Env, extra []string) {
-	var history []string
+// leaves the model in the state they lead to. It returns the history, or
+// logs it and stops the case on failure.
+func runSteps(t *T, m model, steps []Step, env Env, mode string) []stepHistory {
+	history := make([]stepHistory, 0, len(steps))
 	// Each failure carries an identity (which check, on which command) so
 	// that shrinking keeps the failure it started from.
-	fail := func(step int, key, format string, args ...any) {
+	fail := func(step int, key, kind string, cause any) {
 		t.Logf("history:")
-		for _, h := range append(extra, history...) {
-			t.Logf("  %s", h)
+		for i, h := range history {
+			t.Logf("  %s", h.line(i+1))
 		}
+		failure := statefulFailure{mode: mode, kind: kind, step: step, history: history}
 		if state, ok := m.state(); ok {
 			t.Logf("model state before step %d: %s", step, state)
+			failure.modelState = &state
 		}
-		t.fatalAt(key, fmt.Sprintf("step %d: %s", step, fmt.Sprintf(format, args...)))
+		failure.command = steps[step-1].Command.String()
+		var message string
+		switch kind {
+		case "precondition":
+			message = fmt.Sprintf("precondition of %s does not hold at execution time", failure.command)
+			failure.err = message
+		case "postcondition":
+			failure.err = fmt.Sprintf("%v", cause)
+			message = fmt.Sprintf("postcondition of %s failed: %s", failure.command, failure.err)
+		case "panic":
+			failure.err = fmt.Sprintf("%v", cause)
+			message = fmt.Sprintf("%s panicked: %s", failure.command, failure.err)
+		}
+		t.fatalStateful(key, fmt.Sprintf("step %d: %s", step, message), failure)
 	}
 	for i, s := range steps {
 		n := i + 1
 		t.Aggregate(s.Command.Name)
 		if !s.Command.pre() {
-			fail(n, "precondition of "+s.Command.Name, "precondition of %s does not hold at execution time", s.Command)
+			fail(n, "precondition of "+s.Command.Name, "precondition", nil)
 		}
 		result, panicked, stack := executeCommand(s.Command, env)
 		if panicked != nil {
@@ -383,20 +397,59 @@ func runSteps(t *T, m model, steps []Step, env Env, extra []string) {
 			if t.stack == nil {
 				t.stack = stack
 			}
-			history = append(history, fmt.Sprintf("%d. %s panicked: %v", n, s.Command, panicked))
-			fail(n, panicKey(panicked, stack), "%s panicked: %v", s.Command, panicked)
+			history = append(history, panicHistory(s, panicked))
+			fail(n, panicKey(panicked, stack), "panic", panicked)
 		}
 		env.vals[s.Result] = result
-		history = append(history, historyLine(n, s, result))
+		history = append(history, resultHistory(s, result))
 		if err := s.Command.post(env, result); err != nil {
-			fail(n, "postcondition of "+s.Command.Name, "postcondition of %s failed: %v", s.Command, err)
+			fail(n, "postcondition of "+s.Command.Name, "postcondition", err)
 		}
 		s.Command.next(s.Result)
 	}
+	return history
 }
 
-func historyLine(n int, s Step, result any) string {
-	return fmt.Sprintf("%d. %v = %s -> %#v", n, s.Result, s.Command, result)
+type statefulFailure struct {
+	mode, kind   string
+	branch, step int
+	command, err string
+	history      []stepHistory
+	branches     [][]stepHistory
+	modelState   *string
+}
+
+func (t *T) fatalStateful(key, message string, failure statefulFailure) {
+	if t.stateful == nil {
+		t.stateful = &failure
+	}
+	t.fatalAt(key, message)
+}
+
+type stepHistory struct {
+	variable Var
+	call     string
+	result   string
+	panic    *string
+}
+
+func resultHistory(s Step, result any) stepHistory {
+	// Render while the command's result and arguments still have their
+	// values at this step. Later commands may mutate them.
+	return stepHistory{variable: s.Result, call: s.Command.String(), result: fmt.Sprintf("%#v", result)}
+}
+
+func panicHistory(s Step, value any) stepHistory {
+	call := s.Command.String()
+	panicked := fmt.Sprintf("%v", value)
+	return stepHistory{variable: s.Result, call: call, panic: &panicked}
+}
+
+func (h stepHistory) line(n int) string {
+	if h.panic != nil {
+		return fmt.Sprintf("%d. %s panicked: %s", n, h.call, *h.panic)
+	}
+	return fmt.Sprintf("%d. %v = %s -> %s", n, h.variable, h.call, h.result)
 }
 
 // executeCommand runs one command and captures a panic with its stack. A

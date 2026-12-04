@@ -37,20 +37,13 @@ func (r *runner) collectSavedFailure(t *T, path string) {
 
 func (r *runner) checkMultiple() {
 	if path := r.cfg.replayFile; path != "" {
-		t, err := r.replayFile(path)
-		if err != nil {
-			r.outputStatus("error")
-			r.tb.Errorf("[pbt] cannot replay %s: %v", path, err)
+		t := r.replayFile(path, "replay")
+		if t == nil {
 			return
 		}
 		r.collectSavedFailure(t, path)
-		if len(r.failures) == 0 {
-			r.tb.Logf("[pbt] replayed %s: the property passes on it", path)
-		}
 	}
-	if !r.cfg.noReplay && len(r.failures) < r.cfg.maxFailures {
-		r.replaySaved()
-	}
+	r.replaySaved(false)
 	replayed := len(r.failures) > 0
 	passed := 0
 	if !replayed {

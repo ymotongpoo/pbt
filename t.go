@@ -173,8 +173,11 @@ type T struct {
 	logs          []string
 	panicVal      any
 	stack         []byte
+	panicText     *string          // panicVal rendered once, shared by the text and JSON reports
+	stateful      *statefulFailure // first stateful failure, recorded on the test goroutine
 	cleanups      []func()
 	onFail        []func()
+	onFailRan     bool
 }
 
 type labelKind uint8
@@ -613,8 +616,22 @@ func (t *T) Cover(cond bool, pct float64, label string) {
 	t.covers = append(t.covers, coverRecord{label: label, pct: pct, hit: cond})
 }
 
-// runOnFail runs the OnFail callbacks of the reported counterexample.
+// panicString renders panicVal with %v once, so that the text and JSON
+// reports show the same text even if the value's String method changes.
+func (t *T) panicString() string {
+	if t.panicText == nil {
+		text := fmt.Sprintf("%v", t.panicVal)
+		t.panicText = &text
+	}
+	return *t.panicText
+}
+
+// runOnFail runs the reported case's OnFail callbacks once.
 func (t *T) runOnFail() {
+	if t.onFailRan {
+		return
+	}
+	t.onFailRan = true
 	for _, f := range t.onFail {
 		func() {
 			defer func() {

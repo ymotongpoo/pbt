@@ -149,10 +149,11 @@ func (m model) allInterleavingsValid(prefix []Step, branches [][]Step) bool {
 func (p ParallelProgram) RunParallel(t *T) {
 	env := Env{vals: map[Var]any{}}
 	p.model.reset()
-	runSteps(t, p.model, p.prefix, env, nil)
-	var prefixHistory []string
+	prefixHistory := runSteps(t, p.model, p.prefix, env, "parallel")
+	// Branch failure reports show the prefix results as they were when
+	// the prefix finished, after any changes made by its later commands.
 	for i, s := range p.prefix {
-		prefixHistory = append(prefixHistory, historyLine(i+1, s, env.vals[s.Result]))
+		prefixHistory[i] = resultHistory(s, env.vals[s.Result])
 	}
 	for _, br := range p.branches {
 		for _, s := range br {
@@ -200,21 +201,29 @@ func (p ParallelProgram) RunParallel(t *T) {
 			}
 		}
 	}
-	logHistory := func() {
+	logHistory := func() [][]stepHistory {
 		t.Logf("history:")
-		for _, h := range prefixHistory {
-			t.Logf("  %s", h)
+		for i, h := range prefixHistory {
+			t.Logf("  %s", h.line(i+1))
 		}
+		branches := make([][]stepHistory, len(p.branches))
 		for b, br := range p.branches {
 			t.Logf("  branch %d:", b+1)
+			history := make([]stepHistory, 0, len(br))
 			for i, s := range br {
 				if panics[b][i] != nil {
-					t.Logf("    %s panicked: %v", s.Command, panics[b][i])
+					h := panicHistory(s, panics[b][i])
+					history = append(history, h)
+					t.Logf("    %s panicked: %s", h.call, *h.panic)
 					break
 				}
-				t.Logf("    %s", historyLine(i+1, s, results[b][i]))
+				h := resultHistory(s, results[b][i])
+				history = append(history, h)
+				t.Logf("    %s", h.line(i+1))
 			}
+			branches[b] = history
 		}
+		return branches
 	}
 	for b := range p.branches {
 		for i, s := range p.branches[b] {
@@ -222,18 +231,26 @@ func (p ParallelProgram) RunParallel(t *T) {
 				if t.stack == nil {
 					t.stack = stacks[b]
 				}
-				logHistory()
-				t.fatalAt(panicKey(panics[b][i], stacks[b]), fmt.Sprintf("branch %d: %s panicked: %v", b+1, s.Command, panics[b][i]))
+				branches := logHistory()
+				key := panicKey(panics[b][i], stacks[b])
+				call := s.Command.String()
+				value := fmt.Sprintf("%v", panics[b][i])
+				t.fatalStateful(key, fmt.Sprintf("branch %d: %s panicked: %s", b+1, call, value), statefulFailure{
+					mode: "parallel", kind: "panic", branch: b + 1, step: i + 1,
+					command: call, err: value, history: prefixHistory, branches: branches,
+				})
 			}
 		}
 	}
 	if !p.explained(results, env) {
-		logHistory()
+		failure := statefulFailure{mode: "parallel", kind: "no_interleaving", history: prefixHistory, branches: logHistory()}
 		p.model.replay(p.prefix)
 		if state, ok := p.model.state(); ok {
 			t.Logf("model state after the prefix: %s", state)
+			failure.modelState = &state
 		}
-		t.fatalAt("no interleaving", fmt.Sprintf("no interleaving of the %d branches satisfies the postconditions", len(p.branches)))
+		failure.err = fmt.Sprintf("no interleaving of the %d branches satisfies the postconditions", len(p.branches))
+		t.fatalStateful("no interleaving", failure.err, failure)
 	}
 }
 

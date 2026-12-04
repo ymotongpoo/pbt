@@ -177,16 +177,17 @@ func ReplayFile(path string) Option { return func(c *config) { c.replayFile = pa
 // before searching.
 func NoReplay() Option { return func(c *config) { c.noReplay = true } }
 
-// Verbose makes Check log the summary of a passing run and every accepted
-// shrinking step, as the -pbt.v flag does.
+// Verbose makes Check log passing saved cases, the summary of a passing run,
+// and every accepted shrinking step, as the -pbt.v flag does.
 func Verbose() Option { return func(c *config) { c.verbose = true } }
 
 // SearchSteps sets the number of cases a targeted search runs, as PropEr's
 // search_steps does. It applies once the property calls Maximize or Minimize.
 func SearchSteps(n int) Option { return func(c *config) { c.search = n } }
 
-// ReportLimit sets how many characters of each drawn value a report shows;
-// the default is 2000, and 0 shows everything.
+// ReportLimit sets how many characters of each drawn value a report shows,
+// and of each stateful result, panic value, error and model state of a JSON
+// report; the default is 2000, and 0 shows everything.
 func ReportLimit(chars int) Option { return func(c *config) { c.valueLimit = chars } }
 
 func newConfig(opts []Option) (config, error) {
@@ -298,25 +299,21 @@ func Check(tb TB, prop Property, opts ...Option) {
 		return
 	}
 	if path := cfg.replayFile; path != "" {
-		t, err := r.replayFile(path)
-		if err != nil {
-			r.outputStatus("error")
-			tb.Errorf("[pbt] cannot replay %s: %v", path, err)
+		t := r.replayFile(path, "replay")
+		if t == nil {
 			return
 		}
 		if t.failed && !t.discarded {
+			r.replaySaved(true)
 			r.stableFailure(t)
 			r.report(t, "replayed "+path+", which still fails", nil)
 			return
 		}
-		tb.Logf("[pbt] replayed %s: the property passes on it", path)
 	}
-	if !cfg.noReplay {
-		if t, path := r.replaySaved(); t != nil {
-			r.stableFailure(t)
-			r.report(t, "saved counterexample "+filepath.Base(path)+" still fails", nil)
-			return
-		}
+	if t, path := r.replaySaved(false); t != nil {
+		r.stableFailure(t)
+		r.report(t, "saved counterexample "+filepath.Base(path)+" still fails", nil)
+		return
 	}
 	fail, passed, err := r.search()
 	if err != nil {

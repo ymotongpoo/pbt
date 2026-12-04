@@ -67,7 +67,7 @@ func (r *runner) format(t *T, headline string, trailer []string) string {
 		fmt.Fprintf(&b, "[pbt] error: %s\n", m)
 	}
 	if t.panicVal != nil {
-		fmt.Fprintf(&b, "[pbt] panic: %v\n", t.panicVal)
+		fmt.Fprintf(&b, "[pbt] panic: %s\n", t.panicString())
 		for _, fr := range userFrames(t.stack, 8, r.cfg.verbose) {
 			fmt.Fprintf(&b, "[pbt]   %s\n", fr)
 		}
@@ -93,6 +93,10 @@ func renderDrawValue(d drawRecord, limit int) string {
 	if _, ok := d.value.(undrawn); ok {
 		text = "(the draw did not finish)"
 	}
+	return limitReportText(text, limit)
+}
+
+func limitReportText(text string, limit int) string {
 	if limit > 0 && len(text) > limit {
 		cut := text[:limit]
 		for !utf8.ValidString(cut) {

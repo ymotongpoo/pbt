@@ -11,21 +11,26 @@ import (
 	"strings"
 )
 
-// checkStale compares replay results without wrapping execution: disabled
-// diagnostics must not add frames to the property's verbose panic report.
-func (r *runner) checkStale(path string, data []byte, t *T) {
-	if !r.cfg.healthEnabled(HealthStale) {
-		return
+// checkStale reports whether the replay differs from the saved draw comments
+// and queues the health note when enabled.
+func (r *runner) checkStale(path string, data []byte, t *T) bool {
+	enabled := r.cfg.healthEnabled(HealthStale)
+	if !enabled && r.cfg.reportJSON == "" {
+		return false
 	}
-	if note := staleDrawNote(path, data, t); note != nil {
-		// ReplayFile may also be in the automatically replayed directory.
+	note := staleDrawNote(path, data, t)
+	if note == nil {
+		return false
+	}
+	if enabled {
 		for _, old := range r.healthExtra {
 			if old == *note {
-				return
+				return true
 			}
 		}
 		r.healthExtra = append(r.healthExtra, *note)
 	}
+	return true
 }
 
 func staleDrawNote(path string, data []byte, t *T) *healthNote {

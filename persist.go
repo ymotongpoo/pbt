@@ -136,61 +136,109 @@ func (r *runner) save(t *T) (string, error) {
 	return path, nil
 }
 
-// replayFile runs the saved test case at path.
-func (r *runner) replayFile(path string) (*T, error) {
+// replayFile runs a saved case and records its outcome. It returns nil if
+// the file could not be read or decoded.
+func (r *runner) replayFile(path, source string) *T {
+	r.tb.Helper()
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil, err
+		r.invalidReplay(path, source, "cannot read", err)
+		return nil
 	}
 	size, choices, err := decodeCase(data)
 	if err != nil {
-		return nil, err
+		r.invalidReplay(path, source, "skipping", err)
+		return nil
 	}
 	t := r.run(choices, size, nil)
-	r.checkStale(path, data, t)
-	if r.output != nil {
+	saved := jsonSavedCase{Path: path, Source: source, Stale: r.checkStale(path, data, t)}
+	switch {
+	case t.discarded:
+		saved.Status = "discarded"
+	case t.failed:
+		saved.Status = "fails"
+		saved.Identity = t.failKey
+	default:
+		saved.Status = "passes"
+	}
+	r.recordSavedCase(saved)
+	if r.output != nil && (source == "replay" || saved.Status == "fails") {
 		r.output.paths[t.failKey] = path
 	}
-	return t, nil
+	if source == "replay" && saved.Status != "fails" {
+		r.tb.Logf("[pbt] replayed %s: the property passes on it", path)
+	} else if r.cfg.verbose && saved.Status == "passes" {
+		r.tb.Logf("[pbt] saved counterexample %s passes; go test replays it until the file is deleted", path)
+	}
+	return t
 }
 
-// replaySaved runs every saved test case of this test and returns the first
-// one that still fails, with its path.
-func (r *runner) replaySaved() (*T, string) {
+func (r *runner) invalidReplay(path, source, action string, err error) {
+	r.tb.Helper()
+	r.recordSavedCase(jsonSavedCase{Path: path, Source: source, Status: "invalid", Error: err.Error()})
+	if source == "replay" {
+		r.outputStatus("error")
+		r.tb.Errorf("[pbt] cannot replay %s: %v", path, err)
+	} else {
+		r.tb.Logf("[pbt] %s %s: %v", action, path, err)
+	}
+}
+
+func (r *runner) recordSavedCase(saved jsonSavedCase) {
+	if r.cfg.reportJSON != "" {
+		r.output.report.SavedCases = append(r.output.report.SavedCases, saved)
+	}
+}
+
+// replaySaved runs the testdata cases up to the failure limit and returns
+// the case that reached it. When stopped, it only lists the remaining files
+// for the JSON report.
+func (r *runner) replaySaved(stopped bool) (failure *T, failurePath string) {
+	if r.cfg.noReplay || (stopped && r.cfg.reportJSON == "") {
+		return nil, ""
+	}
 	dir := r.saveDir()
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, ""
 	}
+	explicitPath := comparablePath(r.cfg.replayFile)
 	for _, e := range entries {
 		if e.IsDir() {
 			continue
 		}
 		path := filepath.Join(dir, e.Name())
-		data, err := os.ReadFile(path)
-		if err != nil {
-			r.tb.Logf("[pbt] cannot read %s: %v", path, err)
+		if r.cfg.replayFile != "" && comparablePath(path) == explicitPath {
 			continue
 		}
-		size, choices, err := decodeCase(data)
-		if err != nil {
-			r.tb.Logf("[pbt] skipping %s: %v", path, err)
+		if stopped {
+			r.recordSavedCase(jsonSavedCase{Path: path, Source: "testdata", Status: "not_replayed"})
 			continue
 		}
-		t := r.run(choices, size, nil)
-		r.checkStale(path, data, t)
-		if t.failed && !t.discarded {
-			if r.output != nil {
-				r.output.paths[t.failKey] = path
-			}
-			if r.cfg.maxFailures <= 1 {
-				return t, path
-			}
+		t := r.replayFile(path, "testdata")
+		if t == nil || t.discarded || !t.failed {
+			continue
+		}
+		if r.cfg.maxFailures > 1 {
 			r.collectSavedFailure(t, path)
-			if len(r.failures) >= r.cfg.maxFailures {
-				return t, path
+			if len(r.failures) < r.cfg.maxFailures {
+				continue
 			}
 		}
+		if r.cfg.reportJSON == "" {
+			return t, path
+		}
+		failure, failurePath = t, path
+		stopped = true
 	}
-	return nil, ""
+	return failure, failurePath
+}
+
+// comparablePath makes a relative and an absolute spelling of one file
+// compare equal, so that a file given to -pbt.replay is not replayed twice.
+func comparablePath(path string) string {
+	if abs, err := filepath.Abs(path); err == nil {
+		return abs
+	}
+	return filepath.Clean(path)
 }
