@@ -50,3 +50,22 @@ func TestCounterParallel(t *testing.T) {
 }
 
 // snippet: end
+
+func TestNoInterleavingReport(t *testing.T) {
+	report := failureReport(t, "TestCounterParallel", func(t *pbt.T) {
+		add := pbt.Just(pbt.Command{
+			Name: "add", Args: []any{1},
+			Run: func(pbt.Env) any { return 0 },
+			Post: func(_ pbt.Env, got any) error {
+				if got != 1 {
+					return fmt.Errorf("add(1) returned %v, want 1", got)
+				}
+				return nil
+			},
+		})
+		commands := func() pbt.CommandGen { return add }
+		prog := pbt.ParallelCommands(nil, commands, pbt.Length(0, 0), pbt.Branches(2, 1)).Draw(t, "cmds")
+		prog.RunParallel(t)
+	}, pbt.Seed(1), pbt.NoReplay())
+	mustContain(t, report, "[pbt] error: no interleaving of the 2 branches satisfies the postconditions")
+}

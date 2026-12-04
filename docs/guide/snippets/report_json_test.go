@@ -79,4 +79,5 @@ func TestQueueJSONReport(t *testing.T) {
 	if !slices.Equal(f.Logs, wantLogs) || !slices.Equal(f.Messages, []string{"step 3: postcondition of open() failed: 1 open tickets, want 0"}) {
 		t.Fatalf("logs = %q, messages = %q", f.Logs, f.Messages)
 	}
+	t.Logf("JSON report:\n%s", data)
 }
