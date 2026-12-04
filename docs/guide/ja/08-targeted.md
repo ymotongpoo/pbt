@@ -44,7 +44,7 @@ pbtはそれまでで最良のケースの選択を変異させ、効用が高�
 <!-- snippet: targeted_test.go#objectives -->
 
 ```text
-[pbt] property failed after 41 passed checks and 3005 shrink steps (size 26)
+[pbt] property failed after 41 passed checks and 3384 shrink steps (size 26)
 [pbt] utility queue = 1
 [pbt] utility wait = 101
 [pbt] jobs (SliceOf(IntRange(1, 10))) = []int{3, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 1}
