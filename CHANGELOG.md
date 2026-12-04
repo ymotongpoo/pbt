@@ -5,6 +5,31 @@ The notable changes of pbt are recorded here. The format follows
 [Semantic Versioning](https://semver.org/) with a major version of 0, so a
 minor version may change the API.
 
+## Unreleased
+
+### Added
+
+- JSON failure and witness cases now include `messages`, `logs`, `panic`
+  and `stateful`, so a program reads what failed without parsing the
+  `errors` text. `logs` includes the output of `OnFail` callbacks. The
+  `stateful` object identifies the failing check, step, branch and
+  command, and includes command results, branch histories and the logged
+  model state when available. The schema stays at
+  `go.ymotongpoo.com/pbt/report/v1`.
+- JSON reports now list saved cases and their replay outcomes in
+  `saved_cases`, including cases whose draws differ from the saved
+  comments. `Verbose()` and `-pbt.v` log one line for each automatically
+  replayed saved case that now passes.
+- The guide's chapter for coding agents now shows how to verify that a
+  property catches a bug planted in test code.
+
+### Changed
+
+- The JSON report no longer escapes `<`, `>` and `&` as `\u003c`,
+  `\u003e` and `\u0026`, so Go renderings such as `<nil>` and `&T{...}`
+  read as the text report prints them. A JSON decoder returns the same
+  strings as before.
+
 ## 0.5.4 - 2026-12-04
 
 ### Fixed
