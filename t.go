@@ -104,6 +104,12 @@ type drawRecord struct {
 	gen     string
 	value   any
 	depth   int
+	// goExpr and goReason hold the value as a Go expression, written when
+	// Draw returns so that later changes to a slice or map do not reach
+	// it, or the reason there is none. Only top-level draws of a run
+	// that writes a JSON report have them.
+	goExpr   string
+	goReason string
 }
 
 type (
@@ -141,7 +147,8 @@ type T struct {
 
 	draws        []drawRecord
 	omitDrawSite bool
-	labelDepth   int // labeled draws in progress: the nesting the report shows
+	goExprs      bool // write top-level draws as Go expressions for ReportJSON
+	labelDepth   int  // labeled draws in progress: the nesting the report shows
 
 	// Statistics of this test case, merged into the run's totals when the
 	// case passes.
