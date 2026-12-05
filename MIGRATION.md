@@ -69,8 +69,8 @@ size parameter, `Frequency` weights alternatives, `ShrinkTo`,
 Unicode tables, and the package `go.ymotongpoo.com/pbt/format` generates
 strings in standard formats, such as `format.RFC3339()` and
 `format.Email()`. Health checks warn about wasted or oversized input and
-about saved cases whose generator has changed, and `MaxFailures` reports
-several distinct failures from one run.
+about saved cases that no longer test their input, and `MaxFailures`
+reports several distinct failures from one run.
 
 ## Stateful tests
 

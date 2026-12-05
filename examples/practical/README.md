@@ -67,8 +67,9 @@ go test -race -count=1 -v ./practical/ratelimit -run '^TestLimiterRunArtifacts$'
 `HealthDuplicate` stays off: the small client, account and timeout domains
 are intentional. Enable `pbt.WarnHealth(pbt.HealthDuplicate)` when inspecting
 repeated choices in a larger search.
-`HealthStale` already warns about changed draw text during saved-case replay;
-inspect that warning after changing a generator.
+`HealthStale` already warns about changed draw text and about a discarded
+case during saved-case replay; inspect that warning after changing a
+generator or adding an `Assume`.
 
 These examples use state models rather than a decoder with a chain of exact
 byte comparisons. They do not add a separate protocol just for
