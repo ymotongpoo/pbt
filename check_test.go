@@ -249,3 +249,47 @@ func TestReplayFileAndNoReplay(t *testing.T) {
 		t.Errorf("with NoReplay the property ran %d times, want 5; errors %q %q", runs, tb5.errors, tb6.errors)
 	}
 }
+
+func TestReplayFileDiscarded(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "case")
+	if err := os.WriteFile(path, encodeCase(&T{}), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	check := func(t *testing.T, discard Property, want string, opts ...Option) {
+		t.Helper()
+		tb := &fakeTB{name: t.Name()}
+		calls := 0
+		Check(tb, func(pt *T) {
+			calls++
+			if calls == 1 { // Discard the explicit replay, then let the generated case pass.
+				discard(pt)
+			}
+		}, append([]Option{ReplayFile(path), NoReplay(), Seed(1), Checks(1)}, opts...)...)
+		if calls != 2 || len(tb.errors) != 0 {
+			t.Errorf("property ran %d times, want 2; errors %q", calls, tb.errors)
+		}
+		want = "[pbt] replayed " + path + ": " + want
+		if !slices.Contains(tb.logs, want) || strings.Contains(strings.Join(tb.logs, "\n"), "passes on it") {
+			t.Errorf("logs %q, want %q and no passing replay message", tb.logs, want)
+		}
+	}
+	t.Run("Assume", func(t *testing.T) {
+		report := filepath.Join(t.TempDir(), "report.jsonl")
+		check(t, func(pt *T) { pt.Assume(false) }, "the case was discarded (assumption failed)", ReportJSON(report))
+		saved := readReports(t, report)[0].SavedCases
+		if len(saved) != 1 || saved[0].Status != "discarded" {
+			t.Errorf("saved_cases = %+v, want one discarded case", saved)
+		}
+	})
+	t.Run("Filter", func(t *testing.T) {
+		check(t, func(pt *T) {
+			Filter(Just(0), func(int) bool { return false }).Draw(pt, "x")
+		}, fmt.Sprintf("the case was discarded (Filter(Just(0)): no value satisfied the predicate in %d tries)", maxFilterTries))
+	})
+	t.Run("Skip", func(t *testing.T) {
+		check(t, func(pt *T) { pt.Skip() }, "the case was discarded")
+	})
+	t.Run("MaxFailures", func(t *testing.T) {
+		check(t, func(pt *T) { pt.Skip("expired") }, "the case was discarded (expired)", MaxFailures(2))
+	})
+}
