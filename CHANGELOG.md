@@ -5,6 +5,28 @@ The notable changes of pbt are recorded here. The format follows
 [Semantic Versioning](https://semver.org/) with a major version of 0, so a
 minor version may change the API.
 
+## Unreleased
+
+### Fixed
+
+- `go test` gave some messages of pbt a source file of pbt as their
+  position, as in `multiple.go:106: [pbt] failure 1 of 2: ...`, where the
+  other messages carry the position of the call to `pbt.Check`. The
+  prefix pointed into the library and not at the test. That happened to
+  the reports, the summaries, the replay lines and the `gave up` error of
+  a run with `MaxFailures` or `-pbt.failures` above 1, to a health note
+  outside a failure report, to the lines of the automatic replay of
+  `testdata/pbt` about a case that passes and about a file that cannot be
+  read or decoded, to both lines of `CoverageGuided`, to the line `search
+  stopped after ...` of `Budget`, to the errors of the JSON and
+  observation writers, and to the shrink steps of `Verbose()`. The
+  functions on the way to these messages did not call `Helper()`. Every
+  function of pbt between `Check` or `CheckExists` and a call to `Logf`
+  or `Errorf` now does, and the tests of the package check the positions.
+  The shrink steps of `Verbose()` and `-pbt.v` are now logged when the
+  shrink pass that accepted them ends, in the order of the steps, and no
+  longer at the step itself (#9).
+
 ## 0.8.1 - 2026-12-05
 
 ### Fixed
