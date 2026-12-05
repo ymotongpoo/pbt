@@ -165,8 +165,17 @@ func (r *runner) replayFile(path, source string) *T {
 	if r.output != nil && (source == "replay" || saved.Status == "fails") {
 		r.output.paths[t.failKey] = path
 	}
-	if source == "replay" && saved.Status != "fails" {
-		r.tb.Logf("[pbt] replayed %s: the property passes on it", path)
+	if source == "replay" {
+		switch saved.Status {
+		case "passes":
+			r.tb.Logf("[pbt] replayed %s: the property passes on it", path)
+		case "discarded":
+			message := "the case was discarded"
+			if t.discardReason != "" {
+				message += " (" + t.discardReason + ")"
+			}
+			r.tb.Logf("[pbt] replayed %s: %s", path, message)
+		}
 	} else if r.cfg.verbose && saved.Status == "passes" {
 		r.tb.Logf("[pbt] saved counterexample %s passes; go test replays it until the file is deleted", path)
 	}
