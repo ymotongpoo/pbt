@@ -77,7 +77,23 @@ Read `failures[].messages` and `failures[].stateful` in the JSON report to find 
 
 After a fix, find the file in `saved_cases` and confirm that its `status` is `passes`. Check `stale` as well. If it is true, the replay's draws differ from the saved comments. Recover the original input and test it explicitly before counting the replay as evidence of the fix.
 
-Add the minimal input to an ordinary regression test when that makes the defect easier to inspect. Confirm that it fails against the unchanged code. For a sequential stateful failure, [Causality](05-stateful.md#finding-the-step-that-caused-a-failure) can suggest an earlier command that made the failure likely. Its sampled rates guide investigation; they do not establish the cause by themselves.
+Add the minimal input to an ordinary regression test when that makes the defect easier to inspect. Move the property's assertions into a helper that takes `pbt.TB`. `*pbt.T` and `*testing.T` both satisfy that interface, so the property and a test that holds the input as a literal call the same oracle:
+
+<!-- snippet: agents_test.go#shared-oracle -->
+
+Copy the literal from the failure report. The report prints each draw with `%#v`, which gives a Go literal for predeclared types: the line `xs (SliceOf(Int())) = []int{1}` gives `[]int{1}`. Check the type by hand for named types and sized integers, because their rendering omits it. Confirm that the regression test fails against the unchanged code. The suite keeps that check with the recorder from [Check that the property can fail](#check-that-the-property-can-fail). It runs the property and the regression test against a reverse with an off-by-one loop and asserts that both report the same message:
+
+<!-- snippet: agents_test.go#shared-oracle-mutant -->
+
+`pbt.TB` includes only `Helper`, `Name`, `Logf` and `Errorf`, so a recorder stays small. A helper that takes it reports a failure with `t.Errorf` and then returns. The return leaves only the helper; the property or test continues after the call. Make the call the last statement, or return a `bool` that the caller checks. When the helper needs `Fatalf` or `Cleanup`, declare a small interface instead. A recorder for that helper must implement the extra methods too.
+
+<!-- snippet: agents_test.go#fatal-helper -->
+
+The pattern needs an oracle that depends only on the drawn input. It does not fit a property whose later draws depend on the state of the system under test, such as a property that draws one of the IDs the system returned, or a stateful test. Keep such a failure as its saved case and replay it, and write a regression test of the failing scenario by hand.
+
+Keep the literal test even when `saved_cases[].stale` is `false`. `HealthStale` compares the rendered draw comments of the saved file with the draws of the replay. pbt truncates each comment at 2,000 bytes, and the check skips draws whose rendering is unstable: pointers, functions, channels, custom formatters, NaN map keys and containers nested 100 levels deep. After a generator changes, the replay can test another input while `stale` stays `false`, because the difference is past the truncation or in a skipped draw. A literal does not depend on the generators, so it keeps testing the original input.
+
+For a sequential stateful failure, [Causality](05-stateful.md#finding-the-step-that-caused-a-failure) can suggest an earlier command that made the failure likely. Its sampled rates guide investigation; they do not establish the cause by themselves.
 
 | Verdict | Signs | Next action |
 | --- | --- | --- |
