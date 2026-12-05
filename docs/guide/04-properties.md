@@ -36,6 +36,8 @@ Most settings have a flag for the whole `go test` run and an option for one `Che
 
 `MakeCheck` wraps a property as a `func(*testing.T)`, which is convenient for a table of properties or for a subtest.
 
+`go test` passes a `-pbt.*` flag to every test binary that it starts. A test binary that does not link pbt, directly or through a dependency, rejects the flag with `flag provided but not defined`. `go test ./... -pbt.checks=1000` therefore fails when one test binary of the module does not link pbt, even when the packages that use pbt pass. Run the package in the current directory, or name the packages whose test binaries link pbt. Put the packages before the first `-pbt.*` flag, because `go test` treats a path after such a flag as an argument of the test binary. [Chapter 12](12-agents.md#review-a-change-that-still-passes) lists these packages with `go list` and runs them one by one.
+
 ## Time budgets
 
 `Budget(d)` or `-pbt.budget=d` limits the elapsed search time. The default, zero, leaves search unlimited by time. The clock starts after saved-case replay. pbt checks it before each new case, including discarded cases, targeted search steps and extended `CheckCoverage` runs.
@@ -126,7 +128,7 @@ When several causes share one assertion, call `t.Signature` with a stable name f
 
 Every report ends with a `reproduce:` line that carries the seed of the run. Passing that seed with `-pbt.seed` repeats the same sequence of cases, including the failing one, on the same version of both the property code and pbt. Updating pbt can change the generated cases for a seed. In v0.3.2 the integer generation fix changes some seeded runs. In v0.4.0, `Make` generates different values for some recursive types, and the shrinker can reach other, smaller cases. A saved case replays its choices through the generators of the installed version. After an upgrade, a saved case of a property that uses `Make` on a recursive type can produce a different value.
 
-The failing case is also saved under `testdata/pbt/<TestName>/<hash>` as a text file with the size, the drawn values as comments, and the choices. Every later `Check` of the same test replays the saved cases before generating new ones and fails if one still fails, so the regression case follows the code into version control. Keep the file as a regression case after fixing the bug. Removing it drops that replay; do not delete it just to make a run pass. Three options adjust this behavior: `NoSave` keeps a run from writing, `NoReplay` skips the saved cases, and `ReplayFile` or `-pbt.replay=FILE` replays one saved file in any test, which is how you hand a case from one test to another or reproduce a failure from a CI log.
+The failing case is also saved under `testdata/pbt/<TestName>/<hash>` as a text file with the size, the drawn values as comments, and the choices. Every later `Check` of the same test replays the saved cases before generating new ones and fails if one still fails, so the regression case follows the code into version control. Keep the file as a regression case after fixing the bug. Removing it drops that replay; do not delete it just to make a run pass. Three options adjust this behavior: `NoSave` keeps a run from writing, `NoReplay` skips the saved cases, and `ReplayFile` or `-pbt.replay=FILE` replays one saved file in any test, which is how you hand a case from one test to another or reproduce a failure from a CI log. `go test` runs each test binary in its package directory, so a relative replay path, such as the `testdata/pbt/...` path in a report, starts from that directory.
 
 `HealthStale` warns by default when saved draw comments differ from the current replay's draws. A changed generator can turn the same choices into another input. Compare the warning's saved and current text, then test the original value explicitly if it still matters. A passing stale replay does not establish that the original regression is fixed.
 
@@ -212,8 +214,10 @@ With seed 1, the three cases of the listing above all draw `n = 0`, and each rec
 ```
 
 ```sh
-go test -count=1 ./... -pbt.json=runs.jsonl -pbt.observe=observations
+go test -count=1 -pbt.json=runs.jsonl -pbt.observe=observations
 ```
+
+The relative paths of this command start from the package directory too. A run of several packages therefore writes a `runs.jsonl` and an `observations` directory in the directory of each package that runs a property. A JSON report names the test but not its package. To keep the reports of several packages apart, give each package its own file under an absolute path, as [the loop in chapter 12](12-agents.md#review-a-change-that-still-passes) does.
 
 A log shipper can tail these files and forward records or derived counts to a log or metrics backend. pbt writes files locally and does not send them over the network. Observations use buffering and flush at the end of a run; abrupt termination can lose buffered records. A write error fails the test, because the requested output was not delivered.
 
