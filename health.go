@@ -338,6 +338,7 @@ func healthLine(n healthNote, warning bool) string {
 }
 
 func (r *runner) reportHealth() {
+	r.tb.Helper()
 	for _, n := range r.healthNotes() {
 		if r.cfg.checkHealth[n.check] {
 			r.tb.Errorf("[pbt] %s", healthLine(n, false))

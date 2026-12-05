@@ -36,6 +36,7 @@ func (r *runner) collectSavedFailure(t *T, path string) {
 }
 
 func (r *runner) checkMultiple() {
+	r.tb.Helper()
 	if path := r.cfg.replayFile; path != "" {
 		t := r.replayFile(path, "replay")
 		if t == nil {

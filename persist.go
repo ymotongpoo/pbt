@@ -205,6 +205,7 @@ func (r *runner) recordSavedCase(saved jsonSavedCase) {
 // the case that reached it. When stopped, it only lists the remaining files
 // for the JSON report.
 func (r *runner) replaySaved(stopped bool) (failure *T, failurePath string) {
+	r.tb.Helper()
 	if r.cfg.noReplay || (stopped && r.cfg.reportJSON == "") {
 		return nil, ""
 	}
