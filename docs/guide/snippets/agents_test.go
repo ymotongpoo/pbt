@@ -5,6 +5,7 @@ package snippets
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -33,6 +34,91 @@ func TestQueuePropertyCatchesLeak(t *testing.T) {
 	want := "postcondition of open() failed: 1 open tickets, want 0"
 	if len(rec.errs) != 1 || !strings.Contains(rec.errs[0], want) {
 		t.Fatalf("expected %q, got %q", want, rec.errs)
+	}
+}
+
+// snippet: end
+
+// snippet: shared-oracle
+func reverseInts(xs []int) []int {
+	ys := slices.Clone(xs)
+	slices.Reverse(ys)
+	return ys
+}
+
+// checkReverseTwice is the oracle. The property and the regression test
+// both call it, so they fail with the same message.
+func checkReverseTwice(t pbt.TB, reverse func([]int) []int, xs []int) {
+	t.Helper()
+	got := reverse(reverse(xs))
+	if len(got) != len(xs) {
+		t.Errorf("reverse(reverse(%v)) has %d elements", xs, len(got))
+		return // pbt.TB has no Fatalf
+	}
+	for i := range xs {
+		if got[i] != xs[i] {
+			t.Errorf("reverse(reverse(%v)) = %v", xs, got)
+			return
+		}
+	}
+}
+
+func reverseTwiceProperty(reverse func([]int) []int) pbt.Property {
+	return func(t *pbt.T) {
+		checkReverseTwice(t, reverse, pbt.SliceOf(pbt.Int()).Draw(t, "xs"))
+	}
+}
+
+func TestReverseInvolution(t *testing.T) {
+	pbt.Check(t, reverseTwiceProperty(reverseInts))
+}
+
+func TestReverseInvolutionRegression(t *testing.T) {
+	checkReverseTwice(t, reverseInts, []int{1})
+}
+
+// snippet: end
+
+// snippet: fatal-helper
+// fatalTB is what a shared helper needs when it stops the test or
+// registers a cleanup. *testing.T and *pbt.T both satisfy it.
+type fatalTB interface {
+	pbt.TB
+	Fatalf(format string, args ...any)
+	Cleanup(func())
+}
+
+// snippet: end
+
+var (
+	_ fatalTB = (*testing.T)(nil)
+	_ fatalTB = (*pbt.T)(nil)
+)
+
+// snippet: shared-oracle-mutant
+// offByOneReverse never writes ys[0], so it loses the last element of xs.
+func offByOneReverse(xs []int) []int {
+	ys := make([]int, len(xs))
+	for i := 1; i < len(xs); i++ {
+		ys[i] = xs[len(xs)-1-i]
+	}
+	return ys
+}
+
+func TestReverseOracleCatchesOffByOne(t *testing.T) {
+	prop := &mutantRecorder{name: t.Name()}
+	pbt.Check(prop, reverseTwiceProperty(offByOneReverse),
+		pbt.Seed(1), pbt.NoSave(), pbt.NoReplay())
+
+	reg := &mutantRecorder{name: t.Name()}
+	checkReverseTwice(reg, offByOneReverse, []int{1})
+
+	want := "reverse(reverse([1])) = [0]"
+	if len(reg.errs) != 1 || reg.errs[0] != want {
+		t.Fatalf("regression test: expected %q, got %q", want, reg.errs)
+	}
+	if len(prop.errs) != 1 || !strings.Contains(prop.errs[0], want) {
+		t.Fatalf("property: expected %q, got %q", want, prop.errs)
 	}
 }
 

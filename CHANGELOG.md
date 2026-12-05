@@ -5,6 +5,14 @@ The notable changes of pbt are recorded here. The format follows
 [Semantic Versioning](https://semver.org/) with a major version of 0, so a
 minor version may change the API.
 
+## Unreleased
+
+### Added
+
+- The guide's chapter for coding agents now shows how a property and a
+  regression test share one oracle through a `pbt.TB` helper, and why a
+  literal regression test helps even when a saved case is not stale (#4).
+
 ## 0.6.0 - 2026-12-04
 
 ### Added
