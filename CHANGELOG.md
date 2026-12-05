@@ -12,6 +12,12 @@ minor version may change the API.
 - The guide's chapter for coding agents now shows how a property and a
   regression test share one oracle through a `pbt.TB` helper, and why a
   literal regression test helps even when a saved case is not stale (#4).
+- The guide's chapter for coding agents now shows how to review a change
+  that keeps the tests passing: saved cases deleted or renamed in git,
+  saved cases that replay as discarded, stale or invalid, files under
+  `testdata/pbt` that no run replays, and a comparison of the reports of
+  the merge base and the change with a fixed seed (#3). Step 9 of the
+  workflow in `llms.txt` points to it.
 
 ## 0.6.0 - 2026-12-04
 
