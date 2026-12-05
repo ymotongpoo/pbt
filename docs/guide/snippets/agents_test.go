@@ -4,7 +4,10 @@
 package snippets
 
 import (
+	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -123,3 +126,30 @@ func TestReverseOracleCatchesOffByOne(t *testing.T) {
 }
 
 // snippet: end
+
+func TestReverseLiteralFromJSONReport(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "report.jsonl")
+	// snippet: draw-go-expression
+	pbt.Check(&mutantRecorder{name: t.Name()}, reverseTwiceProperty(offByOneReverse),
+		pbt.Seed(1), pbt.NoSave(), pbt.NoReplay(), pbt.ReportJSON(path))
+	// snippet: end
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var run struct {
+		Failures []struct{ Draws []json.RawMessage }
+	}
+	if err := json.Unmarshal(data, &run); err != nil || len(run.Failures) != 1 {
+		t.Fatalf("unexpected report %s: %v", data, err)
+	}
+	var draws []string
+	for _, d := range run.Failures[0].Draws {
+		draws = append(draws, string(d))
+	}
+	// The guide quotes this line.
+	want := []string{`{"label":"xs","generator":"SliceOf(Int())","value":"[]int{1}","depth":0,"go":"[]int{1}","go_reason":""}`}
+	if !slices.Equal(draws, want) {
+		t.Fatalf("draws = %q, want %q", draws, want)
+	}
+}

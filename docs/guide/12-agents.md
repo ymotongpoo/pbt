@@ -81,9 +81,21 @@ Add the minimal input to an ordinary regression test when that makes the defect 
 
 <!-- snippet: agents_test.go#shared-oracle -->
 
-Copy the literal from the failure report. The report prints each draw with `%#v`, which gives a Go literal for predeclared types: the line `xs (SliceOf(Int())) = []int{1}` gives `[]int{1}`. Check other values by hand: a sized integer or a named scalar type prints as a bare number, a named struct carries its package name, and a value longer than the report limit is cut unless you raise it with `ReportLimit`. Confirm that the regression test fails against the unchanged code. The suite keeps that check with the recorder from [Check that the property can fail](#check-that-the-property-can-fail). It runs the property and the regression test against a reverse with an off-by-one loop and asserts that both report the same message:
+Copy the literal from `failures[].draws[].go` in the JSON report of the run that first found the failure. Confirm that the regression test fails against the unchanged code. The suite keeps that check with the recorder from [Check that the property can fail](#check-that-the-property-can-fail). It runs the property and the regression test against a reverse with an off-by-one loop and asserts that both report the same message:
 
 <!-- snippet: agents_test.go#shared-oracle-mutant -->
+
+The suite also runs that property with `ReportJSON`:
+
+<!-- snippet: agents_test.go#draw-go-expression -->
+
+The report holds this draw:
+
+```json
+{"label":"xs","generator":"SliceOf(Int())","value":"[]int{1}","depth":0,"go":"[]int{1}","go_reason":""}
+```
+
+`go` is a typed expression of the value that the property received, such as `int8(-3)` where the text report prints `-3`. pbt writes it when `Draw` returns, so it keeps the drawn order even if the property sorts the slice in place, and the report limit does not cut it. When `go` is null, `go_reason` says why: a nested draw, a named type, a non-finite float or another cause listed under [Machine-readable output](04-properties.md#machine-readable-output). Write such a value by hand, starting from `value`. A report from a later replay holds the replayed value, which differs from the original input after a generator change.
 
 `pbt.TB` includes only `Helper`, `Name`, `Logf` and `Errorf`, so a recorder stays small. A helper that takes it reports a failure with `t.Errorf` and then returns. The return leaves only the helper; the property or test continues after the call. Make the call the last statement, or return a `bool` that the caller checks. When the helper needs `Fatalf` or `Cleanup`, declare a small interface instead. A recorder for that helper must implement the extra methods too.
 
