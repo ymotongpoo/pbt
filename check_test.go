@@ -7,24 +7,94 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 )
 
 type fakeTB struct {
-	name   string
-	logs   []string
-	errors []string
+	name    string
+	mu      sync.Mutex
+	helpers map[string]bool
+	logs    []string
+	errors  []string
 }
 
-func (f *fakeTB) Helper()      {}
+func (f *fakeTB) Helper() {
+	var pc [1]uintptr
+	n := runtime.Callers(2, pc[:]) // caller of Helper
+	frame, _ := runtime.CallersFrames(pc[:n]).Next()
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.helpers == nil {
+		f.helpers = make(map[string]bool)
+	}
+	f.helpers[frame.Function] = true
+}
+
 func (f *fakeTB) Name() string { return f.name }
 func (f *fakeTB) Logf(format string, args ...any) {
-	f.logs = append(f.logs, fmt.Sprintf(format, args...))
+	msg := fmt.Sprintf(format, args...)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.checkPosition(msg)
+	f.logs = append(f.logs, msg)
 }
 func (f *fakeTB) Errorf(format string, args ...any) {
-	f.errors = append(f.errors, fmt.Sprintf(format, args...))
+	msg := fmt.Sprintf(format, args...)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.checkPosition(msg)
+	f.errors = append(f.errors, msg)
+}
+
+var positionViolations struct {
+	sync.Mutex
+	lines []string
+}
+
+// checkPosition attributes the message as package testing does, to the first
+// frame that did not call Helper, and records a violation when that frame is
+// not in a test file. It looks at 50 frames, as testing does; testing falls
+// back to the innermost frame when all of them are helpers, which is a wrong
+// position, so checkPosition panics.
+func (f *fakeTB) checkPosition(msg string) {
+	var pcs [50]uintptr
+	n := runtime.Callers(3, pcs[:]) // caller of Logf or Errorf
+	frames := runtime.CallersFrames(pcs[:n])
+	for {
+		frame, more := frames.Next()
+		if !f.helpers[frame.Function] {
+			if !strings.HasSuffix(frame.File, "_test.go") {
+				first, _, _ := strings.Cut(msg, "\n")
+				line := fmt.Sprintf("%s:%d: %s: %s", filepath.Base(frame.File), frame.Line, frame.Function, first)
+				positionViolations.Lock()
+				positionViolations.lines = append(positionViolations.lines, line)
+				positionViolations.Unlock()
+			}
+			return
+		}
+		if !more {
+			panic("fakeTB: no non-helper frame")
+		}
+	}
+}
+
+func TestMain(m *testing.M) {
+	code := m.Run()
+	positionViolations.Lock()
+	if len(positionViolations.lines) > 0 {
+		fmt.Fprintf(os.Stderr, "%d fakeTB messages attributed to non-test files:\n", len(positionViolations.lines))
+		slices.Sort(positionViolations.lines)
+		for _, line := range slices.Compact(positionViolations.lines) {
+			fmt.Fprintln(os.Stderr, line)
+		}
+		code = 1
+	}
+	positionViolations.Unlock()
+	os.Exit(code)
 }
 
 func TestCheckReportsSavesAndReplays(t *testing.T) {
@@ -144,8 +214,10 @@ var nestedPair = Custom("pair", func(t *T) [2]int {
 })
 
 func TestReportNestsLabeledDrawsUnderTheirParent(t *testing.T) {
+	var drawLine int
 	prop := func(t *T) {
 		nestedPair.Draw(t, "pair")
+		_, _, drawLine, _ = runtime.Caller(0)
 		SliceOfN(nestedPair, 1, 1).Draw(t, "")
 		t.Fatalf("boom")
 	}
@@ -163,7 +235,7 @@ func TestReportNestsLabeledDrawsUnderTheirParent(t *testing.T) {
 		"[pbt]   a (IntRange(0, 5)) = 0",
 		"[pbt]   b (Map(inner)) = 0",
 		"[pbt]     deep (IntRange(0, 5)) = 0",
-		"[pbt] SliceOfN(pair, 1, 1) at check_test.go:149 = [][2]int{[2]int{0, 0}}",
+		fmt.Sprintf("[pbt] SliceOfN(pair, 1, 1) at check_test.go:%d = [][2]int{[2]int{0, 0}}", drawLine+1),
 		"[pbt]   a (IntRange(0, 5)) = 0",
 		"[pbt]   b (Map(inner)) = 0",
 		"[pbt]     deep (IntRange(0, 5)) = 0",

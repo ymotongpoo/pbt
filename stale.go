@@ -139,6 +139,7 @@ func stableDrawValue(v reflect.Value, depth int) bool {
 // A generation error bypasses the usual health report. Keep replay diagnostics
 // visible on that path too, without adding unrelated generation diagnostics.
 func (r *runner) reportReplayHealth() {
+	r.tb.Helper()
 	for _, n := range r.healthExtra {
 		if n.check != HealthStale || r.cfg.ignoreHealth[n.check] {
 			continue
