@@ -5,6 +5,19 @@ The notable changes of pbt are recorded here. The format follows
 [Semantic Versioning](https://semver.org/) with a major version of 0, so a
 minor version may change the API.
 
+## Unreleased
+
+### Fixed
+
+- The guide no longer passes `-pbt.*` flags to `go test ./...`. Such a
+  command fails when one test binary of the module does not link pbt,
+  because that binary rejects the flags; the pbt module itself has such
+  a package. The commands of chapters 4 and 11 now run the package in
+  the current directory. Chapter 4 explains the restriction, says that
+  the package list goes before the first `-pbt.*` flag, and says that a
+  relative path of `-pbt.json`, `-pbt.observe` or `-pbt.replay` starts
+  from the package directory. The library is unchanged (#8).
+
 ## 0.8.0 - 2026-12-05
 
 ### Changed
