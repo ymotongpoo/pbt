@@ -377,6 +377,15 @@ no trace for a health check. `Cover` with `CheckCoverage` can already
 measure how often the assertion is reached. The guide asks the agent to
 run the property against a mutant to check whether its oracle can fail.
 
+A change that keeps every test passing can still test less: it can delete
+a saved case or narrow a generator. The guide shows how to review such a
+change with `git`, `jq` and the reports of the base and the change, not with
+a tool in the module. `report/v1` names a property only by its test and
+does not record the configured settings. Two runs of 100 cases cannot
+separate a real drop in a share from chance, and no comparison of reports
+reacts to a weaker assertion. A command and new fields wait until projects
+have used the recipe and found what it cannot decide.
+
 ## API sketch
 
 Like rapid, a property draws values from generators inside its body. Go has
@@ -846,6 +855,7 @@ The first eight decisions date from 2026-10-31, the next five from
 | Stateful failures in JSON | Record the failure and command history as structured fields |
 | Saved cases | Report replay outcomes and keep the corpus intact, with no reshrinking |
 | Properties that pass without testing the contract | Measure reachability with `Cover` and test oracles with mutants as described in the guide |
+| Reviewing a change that still passes | A recipe in the guide with `git`, `jq` and two reports; no command or new report fields until the recipe has been used |
 
 Two items from the review before v0.1.0 stay open.
 

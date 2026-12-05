@@ -1,5 +1,5 @@
 # Testing a project with an agent
-<!-- summary: A workflow for coding agents: derive properties from the project's contract, choose oracles and generators, inspect distributions, check that properties catch planted bugs, run longer searches, replay and triage failures, and report bugs with evidence. -->
+<!-- summary: A workflow for coding agents: derive properties from the project's contract, choose oracles and generators, inspect distributions, check that properties catch planted bugs, run longer searches, replay and triage failures, report bugs with evidence, and review changes that still pass. -->
 
 Start with a small set of properties whose failures would matter to the project. Keep each property, its source of expected behaviour, and its results together. A useful result is a reproducible disagreement with the project's contract, supported by a test that preserves the evidence.
 
@@ -120,3 +120,132 @@ A passing run covers the generated cases and the assertions that ran. Use its ev
 Never weaken or delete a property to make a failure disappear. Correct a mistaken oracle only with evidence from the contract. Never delete a saved case to make a run pass. Do not change the code under test until a failing test demonstrates the defect.
 
 A bug report includes the tested versions, minimal input, exact commands, expected result and actual result. Include the documentation sentence that requires the expected behaviour. If a type or standard supplies the rule, identify that source instead. Report how many cases ran, which properties failed, the triage verdict, and any untested scope. Keep the reproducer with the report so that another person can check the finding.
+
+## Review a change that still passes
+
+A change can pass every test and still test less. It can delete a saved case, or narrow a generator so that some inputs no longer occur. The reports of pbt and the files under `testdata/pbt` show some of these changes. Review them in a separate job, and keep the usual run with random seeds.
+
+This review cannot show a weaker oracle. A deleted or weakened assertion leaves the report unchanged. Check the oracle with a mutant, as in [Check that the property can fail](#check-that-the-property-can-fail). The review also misses inputs that no label, class or `Cover` describes. Check a share that the property must reach with `Cover` and `CheckCoverage`.
+
+Run the commands from the module root. `BASE` is the branch that the change merges into, and the commands start from the merge base of `BASE` and `HEAD`. First, list the saved cases that the change deletes or renames. This step needs no test run. The `:(glob)` prefix makes `**` match the `testdata/pbt` of the root package too.
+
+```sh
+base=$(git merge-base BASE HEAD)
+git diff --diff-filter=DR --name-status "$base" HEAD -- ':(glob)**/testdata/pbt/**'
+```
+
+Next, run each package whose test binary links pbt, and write one report per package. A test binary that does not link pbt rejects the `-pbt.*` flags, so `go test ./...` with these flags fails in a module that has other tests. `go test` runs each test binary in its package directory, so give `-pbt.json` an absolute path.
+
+```sh
+pbt_packages() {
+  go list -test -f '{{.ImportPath}} {{join .Deps " "}}' ./... |
+    awk '$1 ~ /\.test$/ && / go\.ymotongpoo\.com\/pbt( |$)/ { sub(/\.test$/, "", $1); print $1 }'
+}
+run_reports() { # usage: run_reports DIR
+  mkdir -p "$1"
+  for pkg in $(pbt_packages); do
+    go test -count=1 "$pkg" -pbt.nosave -pbt.seed=1 -pbt.json="$1/$(echo "$pkg" | tr / _).jsonl"
+  done
+}
+reports=$(mktemp -d)
+run_reports "$reports/head"
+```
+
+List the saved cases that no longer test their input. A `discarded` case was skipped by `Assume`, `Skip` or a generator, and pbt does not warn about it. A `stale` case replays draws that differ from the saved comments. An `invalid` file could not be read or decoded.
+
+```sh
+jq -r '.test as $t | .saved_cases[]
+  | select(.stale or (.status != "passes" and .status != "fails"))
+  | "\($t): \(.path): \(.status)\(if .stale then ", stale" else "" end)\(if .error != "" then ": " + .error else "" end)"' \
+  "$reports"/head/*.jsonl
+```
+
+Then list the files under `testdata/pbt` that no report lists. A renamed or deleted test leaves its directory behind, and no run replays the files in it. The paths in `saved_cases` are relative to the package directory, so compare them package by package. The list also contains the files of a test that did not run, or that uses `NoReplay` or `TestdataDir`.
+
+```sh
+for pkg in $(pbt_packages); do
+  dir=$(go list -f '{{.Dir}}' "$pkg")
+  [ -d "$dir/testdata/pbt" ] || continue
+  (cd "$dir" && find testdata/pbt -type f | sort) > "$reports/files"
+  jq -r '.saved_cases[].path' "$reports/head/$(echo "$pkg" | tr / _).jsonl" | sort -u > "$reports/listed"
+  comm -23 "$reports/files" "$reports/listed" | sed "s|^|$pkg: not replayed: |"
+done
+```
+
+These three steps do not depend on the seed. The last step compares the reports of the merge base with the reports of the change. Save this program as `pbt-compare.jq` in the module root:
+
+```jq
+def by_test: group_by(.test) | map({key: .[0].test, value: .}) | from_entries;
+def compare($t; $x; $y):
+  (($x.saved_cases[] | select(.status == "passes") | .path) as $p
+    | ($y.saved_cases | map(select(.path == $p)) | first) as $now
+    | if $now == null then "\($t): saved case \($p) is no longer replayed"
+      elif $now.status != "passes" then "\($t): saved case \($p) now \($now.status)"
+      else empty end),
+  (if $x.status != "passed" or $y.status != "passed" then
+     if $x.status != $y.status then "\($t): status \($x.status) -> \($y.status)" else empty end
+   else
+     [if $x.seed != $y.seed then "seed \($x.seed) -> \($y.seed)" else empty end,
+      if $x.statistics.cases != $y.statistics.cases
+      then "cases \($x.statistics.cases) -> \($y.statistics.cases)" else empty end,
+      if $x.budget_exhausted or $y.budget_exhausted then "budget exhausted" else empty end,
+      if ($x.objectives + $y.objectives | length) > 0 then "targeted search" else empty end] as $why
+     | if $why != [] then "\($t): statistics not compared (\($why | join(", ")))"
+       else
+         ($x.statistics.labels | to_entries[] | select($y.statistics.labels[.key] == null)
+           | "\($t): label \(.key | @json) not seen (base: \(.value))"),
+         ($x.statistics.classes | to_entries[] | select($y.statistics.classes[.key] == null)
+           | "\($t): class \(.key | @json) not seen (base: \(.value))"),
+         (select($x.discards == 0 and $y.discards > 0) | "\($t): \($y.discards) discards (base: 0)"),
+         ($y.statistics.covers | to_entries[]
+           | select(.value.verdict == "unmet" and $x.statistics.covers[.key].verdict != "unmet")
+           | "\($t): Cover \(.key | @json) unmet with \(.value.hits) hits (base: \($x.statistics.covers[.key].verdict // "absent"))"),
+         (($y.health | map(.kind)) - ($x.health | map(.kind)) - ["HealthSlow"] | unique[]
+           | "\($t): new \(.) note")
+       end
+   end);
+($base | by_test) as $b | ($head | by_test) as $h
+| $b | keys[] as $t
+| ($b[$t] | length) as $n
+| if $h[$t] == null then "\($t): not run in head"
+  elif ($h[$t] | length) != $n then "\($t): \($n) reports in base, \($h[$t] | length) in head; not compared"
+  else range($n) as $i
+    | compare(if $n > 1 then "\($t)#\($i + 1)" else $t end; $b[$t][$i]; $h[$t][$i])
+  end
+```
+
+Then run the merge base in a detached worktree with the same seed and flags, and compare the reports package by package:
+
+```sh
+prefix=$(git rev-parse --show-prefix)
+git worktree add --detach "$reports/base-tree" "$base"
+(cd "$reports/base-tree/$prefix" && run_reports "$reports/base")
+git worktree remove --force "$reports/base-tree"
+for f in "$reports"/base/*.jsonl; do
+  head="$reports/head/$(basename "$f")"
+  if [ -f "$head" ]; then
+    jq -n -r --slurpfile base "$f" --slurpfile head "$head" -f pbt-compare.jq
+  else
+    echo "$(basename "$f" .jsonl): no report in head"
+  fi
+done
+```
+
+The program matches reports by test name. When several `Check` calls share a name, it matches them in order and numbers them, as in `TestQueue#2`; when the base and the change have a different number of them, it does not compare them. A saved case that is no longer replayed, or that no longer passes, is a fact for any seed. The other lines need two passing reports with the same seed and the same number of cases, not ended by `Budget` and not from a targeted search. Otherwise the program says which of these differ. A report that fails in both runs, such as a test that runs a planted bug, is not compared.
+
+Treat the other lines as observations, not verdicts. Each one can appear when behaviour did not change. An edit that changes how many random values a case uses, such as a new draw or a `Filter`, pairs the cases of the two runs differently. An edit that keeps the distribution, such as reordering the alternatives of `OneOf`, still changes the values that the same choices produce. Check each observation against the diff. The program does not report changes in counts, because two runs of 100 cases cannot separate a real drop from chance; use `Cover` with `CheckCoverage` for a share that matters. It does not report a removed `Cover`, because a `Cover` that only some cases reach is missing from a run where no case reaches it; read the diff of the test instead. Leave out properties that use `CoverageGuided` and labels computed from a parallel execution, because they vary under the same seed.
+
+In the following example, the change renames `TestOld`, deletes a saved case of `TestGone`, adds `t.Assume(n < 500)` to `TestHalf` above its saved input `n = 900`, and changes the generator of `TestSum` from `IntRange(-100, 100)` to `IntRange(0, 100)`. The four steps print the lines below. The file names and the counts depend on the module and the seed.
+
+```text
+D	sub/testdata/pbt/TestGone/4b0c8b18a092bd302b33376d232f9077
+TestHalf: testdata/pbt/TestHalf/d9f939e9005cceef131e3ca853332d89: discarded
+example.com/demo: not replayed: testdata/pbt/TestOld/5482aeba1b9f728171bfffca4c14fdd7
+TestOld: not run in head
+TestSum: label "negative" not seen (base: 84)
+TestGone: saved case testdata/pbt/TestGone/4b0c8b18a092bd302b33376d232f9077 is no longer replayed
+TestHalf: saved case testdata/pbt/TestHalf/d9f939e9005cceef131e3ca853332d89 now discarded
+TestHalf: 7 discards (base: 0)
+```
+
+Here the label `negative` disappears because the generator no longer produces negative numbers. The diff confirms it. Ask whether the narrower input still tests the contract.
