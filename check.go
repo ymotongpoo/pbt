@@ -427,6 +427,7 @@ func (r *runner) runReplay(prefix []uint64, size int, rng *rand.Rand, realign *s
 		t.causal = &causalTrace{}
 	}
 	t.realign = realign
+	t.goExprs = r.cfg.reportJSON != ""
 	if rng != nil {
 		t.health = r.health
 	}

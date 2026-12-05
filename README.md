@@ -203,7 +203,9 @@ failures that fail in different ways, each one shrunk and saved;
 `Causality(n)` explains a stateful failure: it rewinds the failing program
 to each prefix of its commands, continues it with fresh choices and reports
 the command after which the failure became likely. `Budget(d)` bounds the
-time of a search, `ReportJSON` appends a JSON line per run, and
+time of a search, `ReportJSON` appends a JSON line per run that gives
+the top-level inputs of a failure as typed Go expressions when their types
+allow, ready to copy into a regression test, and
 `Observations` writes every case in the format that
 [Tyche](https://github.com/tyche-pbt/tyche-extension) reads. Under
 `go test -cover`, `CoverageGuided()` keeps the cases that reach new code

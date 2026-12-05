@@ -72,6 +72,11 @@ func (g Gen[V]) Draw(t *T, label string) V {
 			}
 			t.draws[i].choices = len(t.choices) - choices
 		}
+		// Write the expression after the timing, so that a JSON report
+		// does not count as generation time in HealthSlow or Tyche.
+		if d := &t.draws[i]; t.goExprs && d.depth == 0 && !isUndrawn(d.value) {
+			d.goExpr, d.goReason = goExpr(d.value)
+		}
 	}()
 	v := g.drawSpan(t)
 	t.draws[i].value = v

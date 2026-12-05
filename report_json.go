@@ -38,8 +38,20 @@ var flagJSON = flag.String("pbt.json", "", "append a JSON run report to this fil
 //     case execution; shrink includes all failures' or the witness's shrinking.
 //   - failures: objects with identity, headline, draws, saved_path, reproduce,
 //     messages, logs, panic and stateful.
-//     Each draw has label, generator, value (rendered text), and depth. Draws obey
-//     ReportLimit and ReportDepth, and preserve duplicates in their original order.
+//     Each draw has label, generator, value (rendered text), depth, go and
+//     go_reason. Draws obey ReportLimit and ReportDepth, and preserve duplicates
+//     in their original order. Go is an untruncated Go expression of the value
+//     as Draw returned it, before the property could change a slice or map in
+//     place; value renders the value at the end of the case. A top-level
+//     scalar carries a conversion when an untyped constant would declare
+//     another type, as in int8(-3). Go is null when go_reason is nested_draw
+//     (depth > 0), unfinished_draw, unsupported_type (anything other than
+//     bool, string, the integer and float types, and unnamed slices, arrays
+//     and maps of supported types), non_finite_float, negative_zero or
+//     too_long (over 65,536 bytes). Go_reason is empty when go is set. Go
+//     describes this invocation: a report from a later replay holds the
+//     replayed value, which differs from the original after a generator
+//     change even when the saved case is not stale.
 //     Messages and logs contain the report's error and log lines in order,
 //     including output from OnFail. Panic is null or contains the rendered value
 //     and frames shown in the text report.
@@ -85,10 +97,12 @@ func ReportJSON(path string) Option { return func(c *config) { c.reportJSON = pa
 const reportSchema = "go.ymotongpoo.com/pbt/report/v1"
 
 type jsonDraw struct {
-	Label     string `json:"label"`
-	Generator string `json:"generator"`
-	Value     string `json:"value"`
-	Depth     int    `json:"depth"`
+	Label     string  `json:"label"`
+	Generator string  `json:"generator"`
+	Value     string  `json:"value"`
+	Depth     int     `json:"depth"`
+	Go        *string `json:"go"`
+	GoReason  string  `json:"go_reason"`
 	display   string
 }
 type jsonCase struct {
@@ -372,9 +386,30 @@ func (r *runner) caseDraws(t *T) []jsonDraw {
 				label += " at " + site
 			}
 		}
-		draws = append(draws, jsonDraw{label, d.gen, renderDrawValue(d, r.cfg.valueLimit), d.depth, formatDrawHead(d, r.cfg.verbose)})
+		expr, reason := drawGoExpr(d)
+		draws = append(draws, jsonDraw{
+			Label: label, Generator: d.gen, Value: renderDrawValue(d, r.cfg.valueLimit), Depth: d.depth,
+			Go: expr, GoReason: reason, display: formatDrawHead(d, r.cfg.verbose),
+		})
 	}
 	return draws
+}
+
+// drawGoExpr gives the go and go_reason fields of a draw. It only reads
+// what Draw stored, so observation traces pay nothing for it.
+func drawGoExpr(d drawRecord) (*string, string) {
+	switch {
+	case d.depth > 0:
+		return nil, goNestedDraw
+	case isUndrawn(d.value):
+		return nil, goUnfinishedDraw
+	case d.goReason != "":
+		return nil, d.goReason
+	case d.goExpr == "":
+		return nil, ""
+	}
+	expr := d.goExpr
+	return &expr, ""
 }
 func reportStatistics(st *stats) jsonStats {
 	if st == nil {
@@ -431,4 +466,9 @@ func appendJSONLine(path string, value any) error {
 		return io.ErrShortWrite
 	}
 	return closeErr
+}
+
+func isUndrawn(v any) bool {
+	_, ok := v.(undrawn)
+	return ok
 }

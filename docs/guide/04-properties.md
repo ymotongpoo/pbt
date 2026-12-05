@@ -147,6 +147,21 @@ The comparison uses rendered text, not deep equality. Truncation can hide change
 
 `status` is `passed`, `failed`, `gave_up`, `no_witness` or `error`. Draw values are rendered strings and follow `ReportLimit` and `ReportDepth`. Non-finite numbers use the strings `NaN`, `+Inf` and `-Inf`. Strings are not HTML-escaped, so `<nil>` and `&T{...}` appear as the text report prints them.
 
+Each draw has `label`, `generator`, `value`, `depth`, `go` and `go_reason`. `value` is the rendered text of the value at the end of the case and follows `ReportLimit` and `ReportDepth`. `go` is a Go expression of the value as `Draw` returned it, before the property could change a slice or map in place, and it is never cut. A top-level scalar carries a conversion when an untyped constant would declare another type, as in `int8(-3)`; `int`, `bool`, `string` and `float64` values stay bare. `go` covers `bool`, `string`, the integer and float types, and unnamed slices, arrays and maps of them, such as `[]int`, `[3]uint8` and `map[string][]float64`. Go cannot tell `rune` from `int32` or `byte` from `uint8`, so those appear as `int32(48)` and `[]uint8{104, 105}`.
+
+`go` is null when pbt cannot write the value, and `go_reason` says why. It is empty when `go` is set.
+
+| `go_reason` | Cause |
+| --- | --- |
+| `nested_draw` | a labeled draw inside a generator (`depth` above 0) |
+| `unfinished_draw` | the case failed or was discarded inside the generator |
+| `unsupported_type` | a named type such as `type Celsius int8`, a struct, a pointer, an interface or a complex number, also as an element |
+| `non_finite_float` | `NaN`, `+Inf` or `-Inf`, which would need package `math` |
+| `negative_zero` | `-0.0`, which has no literal |
+| `too_long` | an expression longer than 65,536 bytes |
+
+pbt writes `go` only in runs that write a JSON report, and the saved files under `testdata/pbt` keep their format. The field describes the invocation that wrote the report. A later replay reports the value that the current generators make from the saved choices, which can differ from the original even when `stale` is `false`. Pass `-pbt.json` when a case first fails to keep its original input.
+
 `witness` appears only when `CheckExists` succeeds. Each case's `messages` and `logs` hold the report's error and log lines in order, including output from `OnFail`. The callbacks run once per reported case, before pbt builds its JSON. The `panic` field is null or holds the rendered `value` and stack `frames` from the text report.
 
 `stateful` is null or describes the first stateful failure. Its `mode` is `sequential` or `parallel`. Its `failure` is `precondition`, `postcondition`, `panic` or `no_interleaving`. It gives the `branch` and `step` (numbered from 1, or 0 when inapplicable), the `command` in call form, the `error`, and the logged `model_state` or null. The `history` holds sequential calls or the parallel prefix. The `branches` hold one history per branch that ran. Each history entry has `step`, `var`, `call`, `result` and `panic`. A panic leaves `result` empty and puts the rendered value in `panic`. Otherwise `panic` is null. In `stateful`, `ReportLimit` applies to results, panic values, errors and model states.

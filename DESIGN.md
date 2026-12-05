@@ -386,6 +386,35 @@ separate a real drop in a share from chance, and no comparison of reports
 reacts to a weaker assertion. A command and new fields wait until projects
 have used the recipe and found what it cannot decide.
 
+An agent that turns a failure into a regression test needs the input as Go
+source. The text report and `draws[].value` render a value with `%#v`,
+which drops the type of a sized integer, cuts the text at the report limit
+and shows the value at the end of the case. Each top-level draw in
+`failures` and `witness` therefore has `go`, an untruncated, typed Go
+expression, and `go_reason`, the reason when `go` is null. Two questions
+decided its shape:
+
+- When pbt records the value. A property may change a drawn slice or map
+  in place, as `slices.Sort(xs)` does. `Draw` writes the expression before
+  it returns, so the field holds the input that the property received.
+  Restricting the field to immutable types would drop slices and maps, and
+  the value at the end of the case gives a wrong literal for such a
+  property. The writer runs only when `ReportJSON` is on, and it stops at
+  65,536 bytes, so each draw costs at most that much formatting in the
+  search and the shrinking. `-pbt.observe` alone pays a boolean check.
+- Which execution the field describes. It describes the invocation that
+  wrote the report. A replay of a saved case cannot recover an input that
+  the first run did not record, and `stale: false` does not prove that a
+  changed generator gives the same value, so the guide asks for
+  `-pbt.json` when a case first fails.
+
+The field covers `bool`, `string`, the integer and float types, and unnamed
+slices, arrays and maps of them. Named types need a package qualifier that
+depends on the test file's imports, and non-finite floats and `-0.0` need
+package `math`; these get null with a reason instead. The saved files keep
+their comment format, since a new format would make every saved case stale
+under `HealthStale`.
+
 ## API sketch
 
 Like rapid, a property draws values from generators inside its body. Go has
@@ -829,7 +858,8 @@ the module path to `go.ymotongpoo.com/pbt/v2`.
 ## Decisions
 
 The first eight decisions date from 2026-10-31, the next five from
-2026-11-24, the next five from 2026-11-25 and the last four from 2026-12-04.
+2026-11-24, the next five from 2026-11-25, the next four from 2026-12-04
+and the last one from 2026-12-05.
 
 | Item | Decision |
 | --- | --- |
@@ -856,6 +886,7 @@ The first eight decisions date from 2026-10-31, the next five from
 | Saved cases | Report replay outcomes and keep the corpus intact, with no reshrinking |
 | Properties that pass without testing the contract | Measure reachability with `Cover` and test oracles with mutants as described in the guide |
 | Reviewing a change that still passes | A recipe in the guide with `git`, `jq` and two reports; no command or new report fields until the recipe has been used |
+| Go expressions of draws | `go` and `go_reason` on top-level draws in JSON reports, written when `Draw` returns; predeclared scalars and unnamed containers of them; saved files unchanged; no scaffold exporter |
 
 Two items from the review before v0.1.0 stay open.
 
