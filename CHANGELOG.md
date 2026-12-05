@@ -9,6 +9,16 @@ minor version may change the API.
 
 ### Added
 
+- Each top-level draw in the `failures` and `witness` of a JSON report
+  now has `go`, an untruncated Go expression of the value as `Draw`
+  returned it, such as `int8(-3)` or `map[string]int{"a": 1}`, and
+  `go_reason`, which says why `go` is null: `nested_draw`,
+  `unfinished_draw`, `unsupported_type`, `non_finite_float`,
+  `negative_zero` or `too_long`. It covers `bool`, `string`, the integer
+  and float types and unnamed slices, arrays and maps of them. pbt writes
+  it only when `ReportJSON` or `-pbt.json` is set, before the property can
+  change the value; saved files keep their format. The schema stays at
+  `go.ymotongpoo.com/pbt/report/v1` (#5).
 - The guide's chapter for coding agents now shows how a property and a
   regression test share one oracle through a `pbt.TB` helper, and why a
   literal regression test helps even when a saved case is not stale (#4).
