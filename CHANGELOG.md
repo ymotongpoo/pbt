@@ -5,6 +5,15 @@ The notable changes of pbt are recorded here. The format follows
 [Semantic Versioning](https://semver.org/) with a major version of 0, so a
 minor version may change the API.
 
+## Unreleased
+
+### Fixed
+
+- Every line that pbt writes through the `testing.TB` now carries the position of the
+  `pbt.Check` call, as the report of a single failure does. The lines of a run with
+  `MaxFailures`, the health notes, the lines of a replay, the coverage note and the budget
+  note used to name a source file of pbt instead (#9).
+
 ## 0.8.1 - 2026-12-05
 
 ### Fixed
