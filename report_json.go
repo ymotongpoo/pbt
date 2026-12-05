@@ -267,6 +267,7 @@ func (r *runner) outputSearchCase(t *T) {
 	}
 }
 func (r *runner) finishOutput() {
+	r.tb.Helper()
 	out := &r.output.report
 	out.BudgetEnded = r.budgetEnded
 	out.Statistics = reportStatistics(r.stats)

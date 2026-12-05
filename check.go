@@ -506,6 +506,7 @@ func (r *runner) reportStats(passed int) {
 // apart for the report. A small share of the steps restart from a fresh
 // case.
 func (r *runner) search() (found *T, passed int, err error) {
+	r.tb.Helper()
 	if r.output != nil {
 		start := time.Now()
 		defer func() {
@@ -523,6 +524,7 @@ func (r *runner) search() (found *T, passed int, err error) {
 	guided := r.startCoverage()
 	if guided != nil {
 		defer func() {
+			r.tb.Helper()
 			if cfg.verbose || (found == nil && err == nil && len(r.failures) == 0) {
 				guided.report(r.tb)
 			}

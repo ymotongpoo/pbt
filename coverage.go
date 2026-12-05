@@ -56,6 +56,7 @@ func newCoverageSearch(read func() float64) *coverageSearch {
 }
 
 func (r *runner) startCoverage() *coverageSearch {
+	r.tb.Helper()
 	if !r.cfg.coverage || r.exists {
 		return nil
 	}
@@ -114,6 +115,7 @@ func (c *coverageSearch) observe(t *T) {
 }
 
 func (c *coverageSearch) report(tb TB) {
+	tb.Helper()
 	tb.Logf("[pbt] coverage-guided: %d of %d passing cases reached new code, %d seeds kept, coverage %.1f%% -> %.1f%%",
 		c.novel, c.cases, len(c.pool), 100*c.start, 100*c.last)
 }

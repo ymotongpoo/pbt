@@ -241,6 +241,7 @@ func addFeatureCount(features map[string]any, key string) {
 	features[key] = n + 1
 }
 func (r *runner) finishObservations() {
+	r.tb.Helper()
 	o := r.observer
 	report := &r.output.report
 	content := fmt.Sprintf("%s: %d passed, %d rejected, %d discarded (seed %s); search %.6gs, shrink %.6gs", report.Status, report.Passed, report.Rejected, report.Discards, report.Seed, report.Durations.Search, report.Durations.Shrink)

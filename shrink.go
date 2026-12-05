@@ -32,6 +32,7 @@ type shrinker struct {
 	cur      *T
 	deadline time.Time
 	steps    int
+	stepLogs []string // accepted steps from the current pass under Verbose
 
 	// onAccept, when set, runs after every accepted candidate; returning
 	// false stops shrinking. SampleShrink uses it.
@@ -45,6 +46,7 @@ type shrinker struct {
 }
 
 func (r *runner) shrink(t *T) (*T, int) {
+	r.tb.Helper()
 	if r.observer != nil {
 		phase := r.observer.phase
 		r.observer.phase = "shrink"
@@ -100,7 +102,8 @@ func (s *shrinker) tryReplay(cand []uint64, realign *spanReplay) bool {
 	if s.r.want(t) && !t.discarded && t.failKey == s.cur.failKey && simpler(t.choices, s.cur.choices) && preservesNoShrink(s.cur, t) {
 		s.cur = t
 		if s.r.cfg.verbose {
-			s.r.tb.Logf("[pbt] shrink step %d: %d choices\n[pbt]   %s", s.steps, len(t.choices), strings.ReplaceAll(drawsLine(t), "\n", "\n[pbt]   "))
+			line := fmt.Sprintf("[pbt] shrink step %d: %d choices\n[pbt]   %s", s.steps, len(t.choices), strings.ReplaceAll(drawsLine(t), "\n", "\n[pbt]   "))
+			s.stepLogs = append(s.stepLogs, line)
 		}
 		if s.onAccept != nil && !s.onAccept() {
 			s.stop = true
@@ -202,6 +205,8 @@ func simpler(a, b []uint64) bool {
 }
 
 func (s *shrinker) run() {
+	s.r.tb.Helper()
+	defer s.flushSteps()
 	passes := []func() bool{
 		s.deleteSpans,
 		s.deleteSpanRuns,
@@ -222,6 +227,7 @@ func (s *shrinker) run() {
 			if s.exhausted() {
 				return
 			}
+			s.flushSteps()
 		}
 		if !changed {
 			// The joint passes try many candidates, so they run only when
@@ -229,7 +235,27 @@ func (s *shrinker) run() {
 			if !s.deleteSpansShifting() && !s.deleteSpanPairs() || s.exhausted() {
 				return
 			}
+			s.flushSteps()
 		}
+	}
+}
+
+// flushSteps logs the shrink steps that tryReplay collected. Package testing
+// reports the first frame that did not call Helper as the position of a
+// message. Logging here, one call below run, takes a Helper call in shrink,
+// run and flushSteps, where logging in tryReplay would take one in every
+// pass and in every function literal that reaches it.
+func (s *shrinker) flushSteps() {
+	if len(s.stepLogs) == 0 {
+		return
+	}
+	s.r.tb.Helper()
+	// Empty the field first: run defers a second call, which must not log
+	// the same steps again when Logf panics.
+	lines := s.stepLogs
+	s.stepLogs = nil
+	for _, line := range lines {
+		s.r.tb.Logf("%s", line)
 	}
 }
 
