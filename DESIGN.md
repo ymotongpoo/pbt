@@ -296,12 +296,13 @@ Two health checks come from ephyra's regressions file and its
 `low_distinct_inputs` warning. `HealthStale` compares the draws recorded in
 a saved case with the draws of its replay. A difference means that the
 generator changed and that the replay tests another input. It warns by
-default, because a saved case exists to replay one input. `HealthDuplicate`
-counts the distinct choice sequences among the generated cases and warns
-below one half. The size stays out of the key: it grows with each case and
-would make most cases of a default run distinct. The check is off until
-`WarnHealth` or `CheckHealth` names it, because a property over a small
-domain repeats its inputs on purpose.
+default, because a saved case exists to replay one input. It also reports
+a replay that is discarded, as "Reports for agents" explains.
+`HealthDuplicate` counts the distinct choice sequences among the generated
+cases and warns below one half. The size stays out of the key: it grows
+with each case and would make most cases of a default run distinct. The
+check is off until `WarnHealth` or `CheckHealth` names it, because a
+property over a small domain repeats its inputs on purpose.
 
 `Budget`, `ReportJSON` and `Observations` serve long and unattended runs. A
 budget stops generating cases after a duration, and the summary says so. A
@@ -371,6 +372,20 @@ Saved cases are regression tests, like Go's fuzz corpus. Keep the files
 for later runs, including after a fix. Reporting leaves the corpus
 untouched and replay uses the saved choices as written. Reshrinking saved
 cases is outside this design.
+
+A saved case can stop testing its input while every test passes: a later
+`Assume`, `Skip` or `Filter` discards its replay. `HealthStale` reports
+such a replay in the log and in `health`. It is the same check as the
+comparison of the draws and not a separate one. Both conditions mean that
+the file no longer tests the input that it was saved for. Both leave the
+same decision: test that input another way, or delete the file. One name
+also lets `CheckHealth(HealthStale)` and `IgnoreHealth(HealthStale)` cover
+both conditions. The note names the line of the `Assume` or `Skip` that
+discarded the case, as `HealthFilter` does for the search.
+`saved_cases[].status` already says `discarded`, so `stale` stays the
+result of the comparison of the draws alone. `CheckHealth()` without
+arguments keeps its two checks, because a new `Assume` can rule out a saved
+input on purpose.
 
 A passing Go assertion such as `if got != want { t.Fatalf(...) }` leaves
 no trace for a health check. `Cover` with `CheckCoverage` can already
@@ -859,7 +874,7 @@ the module path to `go.ymotongpoo.com/pbt/v2`.
 
 The first eight decisions date from 2026-10-31, the next five from
 2026-11-24, the next five from 2026-11-25, the next four from 2026-12-04
-and the last one from 2026-12-05.
+and the last three from 2026-12-05.
 
 | Item | Decision |
 | --- | --- |
@@ -887,6 +902,7 @@ and the last one from 2026-12-05.
 | Properties that pass without testing the contract | Measure reachability with `Cover` and test oracles with mutants as described in the guide |
 | Reviewing a change that still passes | A recipe in the guide with `git`, `jq` and two reports; no command or new report fields until the recipe has been used |
 | Go expressions of draws | `go` and `go_reason` on top-level draws in JSON reports, written when `Draw` returns; predeclared scalars and unnamed containers of them; saved files unchanged; no scaffold exporter |
+| Discarded replay of a saved case | `HealthStale` reports it; no separate check. `CheckHealth()` without arguments leaves it a warning, and `saved_cases[].stale` stays the comparison of the draws |
 
 Two items from the review before v0.1.0 stay open.
 
