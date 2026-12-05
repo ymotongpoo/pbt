@@ -5,6 +5,32 @@ The notable changes of pbt are recorded here. The format follows
 [Semantic Versioning](https://semver.org/) with a major version of 0, so a
 minor version may change the API.
 
+## Unreleased
+
+### Changed
+
+- `HealthStale` now also warns when `Assume`, `Skip` or a generator
+  discards the replay of a saved case. pbt does not count a discarded
+  replay as a test, so the file stops guarding against its regression.
+  Until now the automatic replay of `testdata/pbt` logged nothing for
+  such a case unless the discard came before a saved draw: the run
+  passed, and only `saved_cases[].status` in a JSON report said
+  `discarded`. The warning names the file and what discarded the case, as
+  in `saved case "testdata/pbt/TestHalf/…" is stale: the replay was
+  discarded by Assume at half_test.go:12 (assumption failed), so it does
+  not count as a test`. When a draw also differs from its saved comment,
+  one warning reports both. `CheckHealth(HealthStale)` and
+  `-pbt.checkhealth=stale` make the warning fail a passing run, and
+  `IgnoreHealth(HealthStale)` hides it. `CheckHealth()` without arguments
+  still leaves it a warning. A JSON report lists the note in `health`;
+  `saved_cases[].stale` still reports the comparison of the draws alone
+  (#7).
+- A case that the property discards and that a `Cleanup` discards again
+  now keeps the reason of the first discard, the one that stopped the
+  property. Until now the discard of the cleanup replaced it in the
+  `gave up` message, in the log line of `-pbt.replay` and among the
+  sources that `HealthFilter` names.
+
 ## 0.7.1 - 2026-12-05
 
 ### Fixed

@@ -130,7 +130,19 @@ The failing case is also saved under `testdata/pbt/<TestName>/<hash>` as a text 
 
 `HealthStale` warns by default when saved draw comments differ from the current replay's draws. A changed generator can turn the same choices into another input. Compare the warning's saved and current text, then test the original value explicitly if it still matters. A passing stale replay does not establish that the original regression is fixed.
 
-The comparison uses rendered text, not deep equality. Truncation can hide changes, and pbt skips draws with unstable representations such as pointers or custom formatters. `CheckHealth(HealthStale)` or `-pbt.checkhealth=stale` makes the warning fail a passing run. `IgnoreHealth(HealthStale)` hides it. Replay does not rewrite the saved comments.
+The comparison uses rendered text, not deep equality. Truncation can hide changes, and pbt skips draws with unstable representations such as pointers or custom formatters. Replay does not rewrite the saved comments.
+
+`HealthStale` also warns when `Assume`, `Skip` or a generator discards the replay of a saved case. pbt does not count a discarded replay as a test, and the run still passes. In most cases the replay stops before the assertions. An earlier version of the next property failed, and pbt saved the case `n = 500`. A later change added the `Assume`.
+
+<!-- snippet: replay_test.go#discarded-replay -->
+
+```text
+[pbt] health: HealthStale: saved case "testdata/pbt/TestHalf/94d22fc0bd876b0965b361daad874c75" is stale: the replay was discarded by Assume at replay_test.go:21 (assumption failed), so it does not count as a test (CheckHealth(HealthStale) makes this fail; IgnoreHealth(HealthStale) hides it)
+```
+
+The warning names the file and what discarded the case: the line of the `Assume` or the `Skip`, or the reason that a generator gives, such as a `Filter` that gave up. Delete the file if the property no longer applies to that input. If the input still matters, test it in an ordinary test, because the replay stays discarded.
+
+`CheckHealth(HealthStale)` or `-pbt.checkhealth=stale` makes both warnings fail a passing run. `IgnoreHealth(HealthStale)` hides them.
 
 ## Machine-readable output
 
@@ -166,7 +178,7 @@ pbt writes `go` only in runs that write a JSON report, and the saved files under
 
 `stateful` is null or describes the first stateful failure. Its `mode` is `sequential` or `parallel`. Its `failure` is `precondition`, `postcondition`, `panic` or `no_interleaving`. It gives the `branch` and `step` (numbered from 1, or 0 when inapplicable), the `command` in call form, the `error`, and the logged `model_state` or null. The `history` holds sequential calls or the parallel prefix. The `branches` hold one history per branch that ran. Each history entry has `step`, `var`, `call`, `result` and `panic`. A panic leaves `result` empty and puts the rendered value in `panic`. Otherwise `panic` is null. In `stateful`, `ReportLimit` applies to results, panic values, errors and model states.
 
-`saved_cases` lists an explicit replay first (`source: "replay"`), then files in the testdata directory in filename order (`source: "testdata"`). A path appears once, even when an explicit replay also occurs in that directory. `NoReplay` omits the directory. `CheckExists` emits an empty array. A case's `status` is `fails`, `passes`, `discarded` (by the property or generator), `invalid` (could not read or decode the file) or `not_replayed` (listed after reaching the failure limit). Only `fails` supplies a failure `identity`, and only `invalid` supplies an `error`. The strings are empty for other statuses. `stale` means the replay differs from the saved draw comments under the `HealthStale` comparison, even if that check is disabled. For each passing automatic replay, `Verbose` or `-pbt.v` logs `[pbt] saved counterexample <path> passes; go test replays it until the file is deleted`.
+`saved_cases` lists an explicit replay first (`source: "replay"`), then files in the testdata directory in filename order (`source: "testdata"`). A path appears once, even when an explicit replay also occurs in that directory. `NoReplay` omits the directory. `CheckExists` emits an empty array. A case's `status` is `fails`, `passes`, `discarded` (by the property or generator), `invalid` (could not read or decode the file) or `not_replayed` (listed after reaching the failure limit). Only `fails` supplies a failure `identity`, and only `invalid` supplies an `error`. The strings are empty for other statuses. `stale` means the replay differs from the saved draw comments, even if `HealthStale` is disabled. It holds the result of that comparison alone, so a `discarded` case can have `stale: false`. For each passing automatic replay, `Verbose` or `-pbt.v` logs `[pbt] saved counterexample <path> passes; go test replays it until the file is deleted`.
 
 <!-- snippet: run_output_test.go#machine-output -->
 

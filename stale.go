@@ -11,26 +11,53 @@ import (
 	"strings"
 )
 
-// checkStale reports whether the replay differs from the saved draw comments
-// and queues the health note when enabled.
+// checkStale compares the replay with the saved draw comments and reports
+// whether they differ. It skips the comparison and returns false when
+// HealthStale is ignored and no JSON report needs the result. When
+// HealthStale is enabled, it queues one note for the file: for changed
+// draws, for a discarded replay, or for both.
 func (r *runner) checkStale(path string, data []byte, t *T) bool {
 	enabled := r.cfg.healthEnabled(HealthStale)
 	if !enabled && r.cfg.reportJSON == "" {
 		return false
 	}
-	note := staleDrawNote(path, data, t)
-	if note == nil {
-		return false
+	drawNote := staleDrawNote(path, data, t)
+	stale := drawNote != nil
+	if !enabled {
+		return stale
 	}
-	if enabled {
+	if note := staleReplayNote(path, drawNote, t); note != nil {
 		for _, old := range r.healthExtra {
 			if old == *note {
-				return true
+				return stale
 			}
 		}
 		r.healthExtra = append(r.healthExtra, *note)
 	}
-	return true
+	return stale
+}
+
+// staleReplayNote adds the discard of a replay to the note of the draw
+// comparison, which is nil when the draws match. A discarded replay does not
+// count as a test, so it gets a note even then.
+func staleReplayNote(path string, drawNote *healthNote, t *T) *healthNote {
+	if !t.discarded {
+		return drawNote
+	}
+	var prefix string
+	if drawNote == nil {
+		prefix = fmt.Sprintf("saved case %q is stale: ", path)
+	} else {
+		prefix = drawNote.text + "; "
+	}
+	text := prefix + "the replay was discarded"
+	if t.discardSource != "" {
+		text += " by " + t.discardSource
+	}
+	if t.discardReason != "" {
+		text += " (" + t.discardReason + ")"
+	}
+	return &healthNote{HealthStale, text + ", so it does not count as a test"}
 }
 
 func staleDrawNote(path string, data []byte, t *T) *healthNote {

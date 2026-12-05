@@ -182,8 +182,7 @@ func Filter[V any](g Gen[V], pred func(V) bool) Gen[V] {
 				return v
 			}
 		}
-		t.discardSource = name
-		t.discard(name + ": no value satisfied the predicate in " + fmt.Sprint(maxFilterTries) + " tries")
+		t.discardGenerator(name, name+": no value satisfied the predicate in "+fmt.Sprint(maxFilterTries)+" tries")
 		panic("unreachable")
 	}}
 }

@@ -150,7 +150,9 @@ func (r *runner) replayFile(path, source string) *T {
 		r.invalidReplay(path, source, "skipping", err)
 		return nil
 	}
-	t := r.run(choices, size, nil)
+	t := r.newCase(choices, size, nil)
+	t.savedReplay = true
+	r.runCase(t)
 	saved := jsonSavedCase{Path: path, Source: source, Stale: r.checkStale(path, data, t)}
 	switch {
 	case t.discarded:

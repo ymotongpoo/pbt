@@ -266,7 +266,8 @@ run_reports "$reports/head"
 ```
 
 入力を試さなくなった保存ケースを一覧にします。
-`discarded` のケースは `Assume`、`Skip` または生成器に破棄されたもので、pbtはこれを警告しません。
+`discarded` のケースは `Assume`、`Skip` または生成器に破棄されたものです。
+`HealthStale` がこれを警告しますが、`go test` は `-v` か `-json` を付けないと通過したテストのログを表示しないので、状態はレポートから読み取ってください。
 `stale` のケースは、保存したコメントと異なる値を取り出して再実行されています。
 `invalid` のファイルは、読めなかったか復号できなかったものです。
 
@@ -387,6 +388,7 @@ TestSum: label "negative" not seen (base: 84)
 TestGone: saved case testdata/pbt/TestGone/4b0c8b18a092bd302b33376d232f9077 is no longer replayed
 TestHalf: saved case testdata/pbt/TestHalf/d9f939e9005cceef131e3ca853332d89 now discarded
 TestHalf: 7 discards (base: 0)
+TestHalf: new HealthStale note
 ```
 
 ラベル `negative` が消えたのは、生成器が負の数を作らなくなったからです。

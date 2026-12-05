@@ -163,7 +163,7 @@ reports=$(mktemp -d)
 run_reports "$reports/head"
 ```
 
-List the saved cases that no longer test their input. A `discarded` case was skipped by `Assume`, `Skip` or a generator, and pbt does not warn about it. A `stale` case replays draws that differ from the saved comments. An `invalid` file could not be read or decoded.
+List the saved cases that no longer test their input. A `discarded` case was skipped by `Assume`, `Skip` or a generator. `HealthStale` warns about it, but `go test` without `-v` or `-json` does not print the log of a passing test, so read the status from the report. A `stale` case replays draws that differ from the saved comments. An `invalid` file could not be read or decoded.
 
 ```sh
 jq -r '.test as $t | .saved_cases[]
@@ -258,6 +258,7 @@ TestSum: label "negative" not seen (base: 84)
 TestGone: saved case testdata/pbt/TestGone/4b0c8b18a092bd302b33376d232f9077 is no longer replayed
 TestHalf: saved case testdata/pbt/TestHalf/d9f939e9005cceef131e3ca853332d89 now discarded
 TestHalf: 7 discards (base: 0)
+TestHalf: new HealthStale note
 ```
 
 Here the label `negative` disappears because the generator no longer produces negative numbers. The diff confirms it. Ask whether the narrower input still tests the contract.

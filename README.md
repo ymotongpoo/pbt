@@ -191,9 +191,11 @@ label, and one miss makes the requirement unmet.
 or several objectives; `CheckExists` looks for a witness.
 
 Health checks watch every run: a passing run warns when most cases are
-discarded, when cases draw too many choices or when generation is slow,
-and a failing report notes a failure that did not recur on replay or a
-shrink that ran out of time or a saved case whose generator has changed.
+discarded, when cases draw too many choices or when generation is slow.
+It also warns when a saved case no longer tests its input, because its
+generator has changed or because its replay is discarded. A failing
+report notes a failure that did not recur on replay or a shrink that ran
+out of time.
 `CheckHealth` turns the warnings into failures, and `WarnHealth` turns on
 `HealthDuplicate`, which reports runs that keep drawing the same inputs.
 `MaxFailures(n)` keeps a run going after a failure and reports up to `n`

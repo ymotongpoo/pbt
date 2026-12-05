@@ -418,19 +418,22 @@ func (r *runner) want(t *T) bool {
 // run executes the property once. prefix is replayed first; rng supplies
 // further choices and may be nil, in which case missing choices are 0.
 func (r *runner) run(prefix []uint64, size int, rng *rand.Rand) *T {
-	return r.runReplay(prefix, size, rng, nil)
+	return r.runCase(r.newCase(prefix, size, rng))
 }
 
-func (r *runner) runReplay(prefix []uint64, size int, rng *rand.Rand, realign *spanReplay) *T {
+func (r *runner) newCase(prefix []uint64, size int, rng *rand.Rand) *T {
 	t := newT(r.tb.Name(), prefix, size, r.cfg.maxSize, rng)
 	if r.cfg.causality > 0 {
 		t.causal = &causalTrace{}
 	}
-	t.realign = realign
 	t.goExprs = r.cfg.reportJSON != ""
 	if rng != nil {
 		t.health = r.health
 	}
+	return t
+}
+
+func (r *runner) runCase(t *T) *T {
 	prop := r.prop
 	if setup := r.cfg.setup; setup != nil {
 		prop = func(t *T) {

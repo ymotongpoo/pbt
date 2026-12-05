@@ -32,11 +32,15 @@ const (
 	HealthFlaky
 	// HealthShrink reports shrinking stopped by its time or step budget.
 	HealthShrink
-	// HealthStale diagnoses a saved case whose draw comments differ from the
-	// draws of its replay: the generator changed since the case was saved, so
-	// the replay tests a different input. It warns by default and is excluded
-	// from CheckHealth's default set because generators change intentionally.
-	// It compares saved draw text, whose fixed 2000-byte value
+	// HealthStale diagnoses a saved case that no longer tests the input it was
+	// saved for. Either its draw comments differ from the draws of its replay:
+	// most often the generator changed since the case was saved, so the replay
+	// tests a different input. Or Assume, Skip or a generator discards the
+	// replay, which then does not count as a test; the note names the line of
+	// the Assume or Skip, or gives the reason of the generator. The check
+	// warns by default and is excluded from CheckHealth's default set because
+	// generators and assumptions change intentionally.
+	// The comparison uses saved draw text, whose fixed 2000-byte value
 	// prefix is independent of ReportLimit. Changes hidden by truncation may go
 	// undetected. Draws containing pointers, functions, channels, custom
 	// formatters, NaN map keys or containers nested 100 levels deep are skipped.
