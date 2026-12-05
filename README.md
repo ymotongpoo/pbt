@@ -1,56 +1,40 @@
 # pbt
 
-Property-based testing for Go, aiming at the feature set of Erlang's
-[PropEr](https://proper-testing.github.io/): typed generators with
-automatic shrinking, user-controlled distributions with statistics to verify
-them, stateful and parallel command testing with symbolic variables, state
-machines, targeted search, and existential properties. Generators of times,
-network addresses and the text formats that RFCs and ISO standards define,
-health checks that warn about wasted input, runs that collect several
-failures at once, an analysis that finds the command that caused a
-stateful failure, and reports that programs and coding agents can read
-come with it, in pure Go without dependencies.
+[![Go Reference][godev-badge]][godev]
+[![User guide][guide-badge]][guide]
+[![日本語ガイド][guide-ja-badge]][guide-ja]
+[![llms.txt][llms-badge]][llms]
+<br>
+[![Release][release-badge]][release]
+[![Go version][go-badge]](go.mod)
+[![Dependencies][deps-badge]](go.mod)
+[![License][license-badge]](LICENSE.md)
 
-**Status: under development.** The API is not stable yet. The design, the
-comparison with rapid, Hegel, ephyra, PropEr and QuickCheck, and the plan are in
-[DESIGN.md](DESIGN.md) (a Japanese version is in [DESIGN.ja.md](DESIGN.ja.md)).
-The `examples/` module ports every chapter of the book *PropEr Testing*
-by Fred Hebert, which is the acceptance test of the design, and its
-`practical` directory tests an HTTP API, a job queue, a rate limiter, a
-session store and a ledger the way a project would; its `discovery`
-directory holds the Go examples of the Japanese book on discovering
-properties, 『プロパティはどう思いつくのか』 (work in progress). The
-[user guide](https://go.ymotongpoo.com/pbt/guide/) explains the library
-chapter by chapter, with a [Japanese version](https://go.ymotongpoo.com/pbt/guide/ja/);
-its sources are under `docs/guide`. Coding agents start from
-[llms.txt](https://go.ymotongpoo.com/pbt/llms.txt), which lists the steps
-of testing a project with pbt and indexes the Markdown version of every
-guide page, and from [AGENTS.md](AGENTS.md) when they work on this
-repository.
+Property-based testing for Go, with the feature set of Erlang's
+[PropEr](https://proper-testing.github.io/), in pure Go without
+dependencies.
 
-Requires Go 1.25 or later.
+> [!TIP]
+> **Start with the [user guide][guide]** ([日本語][guide-ja]).
+> It explains pbt chapter by chapter, from a first property to stateful,
+> parallel and targeted testing. Its examples are tests in this
+> repository, and the reports it quotes are their real output.
+
+> [!NOTE]
+> pbt is under development. The API may change before v1.0; see
+> [CHANGELOG.md](CHANGELOG.md).
+
+## Install
+
+pbt requires Go 1.25 or later.
+
+```sh
+go get go.ymotongpoo.com/pbt
+```
 
 ```go
 import "go.ymotongpoo.com/pbt"
 import "go.ymotongpoo.com/pbt/format" // strings in standard formats
-```
-
-## Testing a project with a coding agent
-
-To have a coding agent look for bugs in a project with pbt, give it a
-prompt such as the one below. The section "Testing a project with pbt" of
-llms.txt lists the steps, and the guide's chapter
-[Testing a project with an agent](https://go.ymotongpoo.com/pbt/guide/12-agents)
-explains each one.
-
-```text
-Test <package or project> with pbt (go.ymotongpoo.com/pbt). Start from
-https://go.ymotongpoo.com/pbt/llms.txt and follow its section "Testing a
-project with pbt". Write properties for the places where a bug would hurt
-most, run them until they find bugs or the evidence says to move on,
-triage every failure, and report each real bug to me with its reproducer.
-Do not change the code under test, weaken a property or delete a saved
-case to make a run pass.
 ```
 
 ## A stateless property
@@ -79,24 +63,17 @@ the property drew:
 [pbt] reproduce: go test -run 'TestBiggest' -pbt.seed=0x1c3
 ```
 
-The saved file is replayed by every later `go test` run, so a fixed bug
-stays fixed. Delete the file to drop the regression case, pass
-`-pbt.replay=FILE` to replay one saved file in any test, or `pbt.NoReplay()`
-to skip them. Shrinking keeps the kind of failure it started from, so a
-panic does not shrink into an unrelated assertion that a smaller input
-happens to trip.
+Every later `go test` run replays the saved case, so a fixed bug stays
+fixed. [Getting started][guide] explains the report, the saved case and
+the replay.
 
 ## A stateful property
 
-A command carries its arguments and knows how it changes the model
-(`Next`) and what the real system must answer (`Post`). The model and the
-system are variables of the test, and the commands are closures over them;
-`init` puts the model back in its initial state whenever pbt replays a
-sequence. `Commands` grows sequences from a state-dependent generator;
-`RunSequential` executes them and checks every postcondition.
-`ParallelCommands` and `RunParallel` do the same with concurrent branches,
-accepting the results when some interleaving of the branches explains
-them, as PropEr does.
+A command carries its arguments, knows how it changes the model (`Next`)
+and checks what the real system answers (`Post`). The model and the system
+are variables of the test, and the commands are closures over them.
+`Commands` generates a sequence of commands, and `RunSequential` runs it
+and checks every postcondition.
 
 ```go
 func TestCache(t *testing.T) {
@@ -126,125 +103,98 @@ func TestCache(t *testing.T) {
 }
 ```
 
-On failure the report lists the program and the history of calls and
-results, with the model state when `pbt.ModelState` names a function that
-shows it. Results that only the system knows (ids, handles) are `pbt.Var`
-values in the model and are resolved with `pbt.Resolve` at execution time.
-Package `fsm` adds named states with weighted transitions.
+[Stateful testing][ch05] explains the model, symbolic results (`pbt.Var`)
+and the report of a stateful failure.
 
-## Standard types and formats
+## Features
 
-Times, durations, zones and `net/netip` addresses have generators that
-lean toward the values where code breaks: month ends, leap days, changes
-of a zone's offset, private and documentation networks. The package
-`go.ymotongpoo.com/pbt/format` generates strings in the formats that
-standards define. A function named after a standard covers its grammar,
-which is what a parser must accept; a plain name gives the common form.
+Each item links to the chapter of the guide that explains it.
 
-```go
-func TestTimestamps(t *testing.T) {
-	pbt.Check(t, func(t *pbt.T) {
-		s := format.RFC3339().Draw(t, "")
-		if _, err := time.Parse(time.RFC3339, s); err != nil {
-			t.Fatalf("time.Parse rejects %s: %v", s, err)
-		}
-	})
-}
-```
+- Typed generators with automatic shrinking, including times, `net/netip`
+  addresses, Unicode classes and regular expressions
+  ([Generators][ch01], [Shrinking][ch03]).
+- Control over distributions, with statistics and coverage requirements
+  that check them, and health checks that warn about wasted input
+  ([Size, distribution and statistics][ch02]).
+- Saved failing cases, several distinct failures per run, time budgets,
+  JSON reports and observations for
+  [Tyche](https://github.com/tyche-pbt/tyche-extension)
+  ([Properties and runs][ch04]).
+- Stateful and parallel command testing, and an analysis that finds the
+  command that caused a failure ([Stateful testing][ch05],
+  [Parallel testing][ch06]).
+- State machines with named states and weighted transitions
+  ([State machines][ch07]).
+- Targeted search, coverage-guided search and existential properties
+  ([Targeted search and existence][ch08]).
+- Generators derived from types, at run time with `Make` or as source with
+  `pbtgen` ([Generators from types][ch09]).
+- Strings in the formats that RFCs and ISO standards define, in the
+  package `format` ([Standard formats][ch10]).
+
+The flags and options of a run are in the table of
+[Options and flags][flags].
+
+## Testing a project with a coding agent
+
+Coding agents start from [llms.txt][llms], which lists the steps of testing
+a project with pbt and indexes the Markdown version of every guide page.
+To have an agent look for bugs in a project, give it a prompt such as this
+one. The chapter [Testing a project with an agent][ch12] explains each
+step.
 
 ```text
-[pbt] s (RFC3339()) = "1970-01-01T00:00:00z"
-[pbt] error: time.Parse rejects 1970-01-01T00:00:00z: parsing time "1970-01-01T00:00:00z" as "2006-01-02T15:04:05Z07:00": cannot parse "z" as "Z07:00"
+Test <package or project> with pbt (go.ymotongpoo.com/pbt). Start from
+https://go.ymotongpoo.com/pbt/llms.txt and follow its section "Testing a
+project with pbt". Write properties for the places where a bug would hurt
+most, run them until they find bugs or the evidence says to move on,
+triage every failure, and report each real bug to me with its reproducer.
+Do not change the code under test, weaken a property or delete a saved
+case to make a run pass.
 ```
 
-RFC 3339 allows the lower-case `z`, and Go's parser does not. The package
-covers timestamps, IP and host name text, e-mail addresses, URIs, HTTP
-fields and cookies, UUIDs, JSON, CSV, Semantic Versioning, language tags
-and more; chapter 10 of the guide lists them. `format.Time(time.RFC1123)`
-generates what Go writes for a layout constant. `StringMatching` builds
-strings from a regular expression, and `RuneIn` draws from Unicode scripts
-and categories.
+## More
 
-## Distributions and statistics
-
-Weights, sizes and shrinking targets are under your control: `Frequency`,
-`Sized`, `Resize`, `ShrinkTo`, `LetShrink`, `NoShrink`, `IntRangeToward`.
-`Make[T]` derives a generator from a struct type, with `pbt` tags for
-ranges and lengths and `WithType` or `WithField` for overrides, and
-`cmd/pbtgen` writes the same generators as source under `go generate`, where
-they can fill unexported fields. Both know `time.Time` and the netip types,
-and bound the work of a value to `8*max(size, 1)` units of growth, so a
-recursive struct stays proportional to the size. `Recursive` and `Bounded`
-keep hand-written recursive generators, including mutually recursive ones,
-to about `size` nodes per value, and `NoPanic` turns a function into a
-property over its parameter types.
-
-Coming from rapid? See [MIGRATION.md](MIGRATION.md); [BENCHMARK.md](BENCHMARK.md)
-compares the two on the same properties.
-`Collect`, `Classify`, `Aggregate` and `Measure` print the distribution of a
-passing run. `Cover` declares the share a class must reach; with the
-`CheckCoverage` option, `Check` runs cases until the share is decided with
-99.7% confidence and fails on a shortfall or on evidence that stays short.
-A 100% requirement is checked directly: every passing case must hit the
-label, and one miss makes the requirement unmet.
-`Maximize` and `Minimize` turn a property into a targeted search, with one
-or several objectives; `CheckExists` looks for a witness.
-
-Health checks watch every run: a passing run warns when most cases are
-discarded, when cases draw too many choices or when generation is slow.
-It also warns when a saved case no longer tests its input, because its
-generator has changed or because its replay is discarded. A failing
-report notes a failure that did not recur on replay or a shrink that ran
-out of time.
-`CheckHealth` turns the warnings into failures, and `WarnHealth` turns on
-`HealthDuplicate`, which reports runs that keep drawing the same inputs.
-`MaxFailures(n)` keeps a run going after a failure and reports up to `n`
-failures that fail in different ways, each one shrunk and saved;
-`t.Signature(name)` tells apart the causes that one assertion covers.
-
-`Causality(n)` explains a stateful failure: it rewinds the failing program
-to each prefix of its commands, continues it with fresh choices and reports
-the command after which the failure became likely. `Budget(d)` bounds the
-time of a search, `ReportJSON` appends a JSON line per run that gives
-the top-level inputs of a failure as typed Go expressions when their types
-allow, ready to copy into a regression test, and
-`Observations` writes every case in the format that
-[Tyche](https://github.com/tyche-pbt/tyche-extension) reads. Under
-`go test -cover`, `CoverageGuided()` keeps the cases that reach new code
-and mutates them.
-
-## Flags
-
-| Flag | Default | Meaning |
-| --- | --- | --- |
-| `-pbt.checks` | 100 | test cases per property |
-| `-pbt.seed` | random | seed of the run; printed on failure; reproducible with the same property code and pbt version |
-| `-pbt.startsize` | 1 | size parameter of the first case |
-| `-pbt.maxsize` | 42 | size the cases grow up to, one per passing case |
-| `-pbt.shrinktime` | 30s | time budget for shrinking |
-| `-pbt.searchsteps` | 1000 | steps of a targeted search |
-| `-pbt.failures` | 1 | distinct failures to collect, shrink and report |
-| `-pbt.checkhealth` | none | health checks that fail a passing run, such as `default,slow` |
-| `-pbt.warnhealth` | none | optional health checks to turn on as warnings: `duplicate` |
-| `-pbt.ignorehealth` | none | health checks to hide |
-| `-pbt.causality` | 0 | continuations per prefix for the causality analysis of a stateful failure; 0 turns it off |
-| `-pbt.budget` | 0 | time budget of the search; 0 means none |
-| `-pbt.json` | none | file to append a JSON report of each run to |
-| `-pbt.observe` | none | directory for OpenPBTStats observations, one file per test |
-| `-pbt.coverage` | false | coverage-guided search; needs `go test -cover` |
-| `-pbt.nosave` | false | do not write failing cases under `testdata/pbt` |
-| `-pbt.replay` | none | a saved case to replay before searching |
-| `-pbt.v` | false | verbose output |
-
-The same settings are available per call as options: `pbt.Checks`,
-`pbt.Seed`, `pbt.Sizes`, `pbt.ShrinkTime`, `pbt.SearchSteps`, `pbt.NoSave`,
-`pbt.TestdataDir`, `pbt.ReplayFile`, `pbt.NoReplay`, `pbt.Verbose`,
-`pbt.MaxFailures`, `pbt.CheckHealth`, `pbt.WarnHealth`, `pbt.IgnoreHealth`,
-`pbt.Causality`, `pbt.Budget`, `pbt.ReportJSON`, `pbt.Observations` and
-`pbt.CoverageGuided`, plus
-`pbt.Setup`, `pbt.CheckCoverage`, `pbt.ReportLimit` and `pbt.ReportDepth`.
-The changes between releases are listed in [CHANGELOG.md](CHANGELOG.md).
+- [Package documentation][godev] on pkg.go.dev, with runnable examples.
+- [MIGRATION.md](MIGRATION.md) maps rapid's API onto pbt, and
+  [BENCHMARK.md](BENCHMARK.md) compares the two.
+- [DESIGN.md](DESIGN.md) ([日本語](DESIGN.ja.md)) records the design
+  decisions and compares pbt with PropEr, QuickCheck, Hypothesis, rapid,
+  Hegel and ephyra.
+- [examples/](examples) ports every chapter of the book *PropEr Testing*
+  by Fred Hebert, tests realistic systems in `practical/`, and holds the
+  Go examples of the Japanese book 『プロパティはどう思いつくのか』 in
+  `discovery/` (work in progress). [Where to go next][ch11] describes them.
+- [CHANGELOG.md](CHANGELOG.md) lists the changes of each release.
+- [AGENTS.md](AGENTS.md) is for coding agents that work on this repository.
 
 ## License
 
 [Apache License 2.0](LICENSE.md)
+
+[godev]: https://pkg.go.dev/go.ymotongpoo.com/pbt
+[godev-badge]: https://pkg.go.dev/badge/go.ymotongpoo.com/pbt.svg
+[guide]: https://go.ymotongpoo.com/pbt/guide/
+[guide-badge]: https://img.shields.io/badge/docs-user%20guide-blue
+[guide-ja]: https://go.ymotongpoo.com/pbt/guide/ja/
+[guide-ja-badge]: https://img.shields.io/badge/docs-%E6%97%A5%E6%9C%AC%E8%AA%9E%E3%82%AC%E3%82%A4%E3%83%89-blue
+[llms]: https://go.ymotongpoo.com/pbt/llms.txt
+[llms-badge]: https://img.shields.io/badge/agents-llms.txt-8A2BE2
+[release]: https://github.com/ymotongpoo/pbt/releases/latest
+[release-badge]: https://img.shields.io/github/v/release/ymotongpoo/pbt
+[go-badge]: https://img.shields.io/github/go-mod/go-version/ymotongpoo/pbt
+[deps-badge]: https://img.shields.io/badge/dependencies-none-brightgreen
+[license-badge]: https://img.shields.io/github/license/ymotongpoo/pbt
+[ch01]: https://go.ymotongpoo.com/pbt/guide/01-generators
+[ch02]: https://go.ymotongpoo.com/pbt/guide/02-distribution
+[ch03]: https://go.ymotongpoo.com/pbt/guide/03-shrinking
+[ch04]: https://go.ymotongpoo.com/pbt/guide/04-properties
+[ch05]: https://go.ymotongpoo.com/pbt/guide/05-stateful
+[ch06]: https://go.ymotongpoo.com/pbt/guide/06-parallel
+[ch07]: https://go.ymotongpoo.com/pbt/guide/07-fsm
+[ch08]: https://go.ymotongpoo.com/pbt/guide/08-targeted
+[ch09]: https://go.ymotongpoo.com/pbt/guide/09-types
+[ch10]: https://go.ymotongpoo.com/pbt/guide/10-formats
+[ch11]: https://go.ymotongpoo.com/pbt/guide/11-reference
+[ch12]: https://go.ymotongpoo.com/pbt/guide/12-agents
+[flags]: https://go.ymotongpoo.com/pbt/guide/04-properties#options-and-flags
