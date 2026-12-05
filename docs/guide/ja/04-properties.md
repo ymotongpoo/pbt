@@ -205,9 +205,28 @@ pbtを更新した後は、再帰的な型に `Make` を使うプロパティの
 
 比較は文字列として描画した値で行い、値の深い比較は行いません。
 切り詰めで変化が隠れることがあり、ポインターや独自の書式のように描画が安定しない取り出しは比較しません。
-`CheckHealth(HealthStale)` か `-pbt.checkhealth=stale` を付けると、この警告で通過した実行を失敗にします。
-`IgnoreHealth(HealthStale)` は警告を隠します。
 再実行は保存したコメントを書き換えません。
+
+`HealthStale` は、保存したケースの再実行を `Assume`、`Skip`、生成器のどれかが破棄したときにも警告します。
+pbtは破棄された再実行をテストとして数えず、実行は通過したままになります。
+ほとんどの場合、再実行はアサーションの前で止まります。
+次のプロパティは、以前のバージョンが失敗し、pbtがそのケース `n = 500` を保存したものです。
+`Assume` は、その後の変更で加わりました。
+
+<!-- snippet: replay_test.go#discarded-replay -->
+
+```text
+[pbt] health: HealthStale: saved case "testdata/pbt/TestHalf/94d22fc0bd876b0965b361daad874c75" is stale: the replay was discarded by Assume at replay_test.go:21 (assumption failed), so it does not count as a test (CheckHealth(HealthStale) makes this fail; IgnoreHealth(HealthStale) hides it)
+```
+
+警告は、ファイルと、ケースを破棄したものを示します。
+`Assume` や `Skip` ならその行、引き直しを諦めた `Filter` のような生成器ならその理由です。
+その入力がプロパティの対象でなくなったのなら、ファイルを削除してください。
+その入力をまだ試す必要があるなら、通常のテストで試してください。
+再実行は破棄されたままになるからです。
+
+`CheckHealth(HealthStale)` か `-pbt.checkhealth=stale` を付けると、どちらの警告も通過した実行を失敗にします。
+`IgnoreHealth(HealthStale)` はどちらの警告も隠します。
 
 ## 機械可読の出力
 
@@ -278,7 +297,8 @@ pbtは報告するケースごとにコールバックを1回、JSONを組み立
 ケースの `status` は `fails`（失敗）、`passes`（通過）、`discarded`（プロパティか生成器が破棄）、`invalid`（読み取りか復号に失敗）、`not_replayed`（失敗数の上限に達した後に列挙）のどれかです。
 `fails` の場合だけ `identity` に失敗の識別子が入り、`invalid` の場合だけ `error` にエラーが入ります。
 それぞれ、ほかの状態では空文字列です。
-`stale` は、再実行の取り出しが保存済みのコメントと `HealthStale` の比較で食い違うことを示し、ヘルスチェックが無効でも設定されます。
+`stale` は、再実行の取り出しが保存済みのコメントと食い違うことを示し、`HealthStale` が無効でも設定されます。
+この値は取り出しの比較の結果だけを表すので、`discarded` のケースでも `false` になることがあります。
 自動で再実行したケースが通過すると、`Verbose` または `-pbt.v` は `[pbt] saved counterexample <path> passes; go test replays it until the file is deleted` と1行出力します。
 
 <!-- snippet: run_output_test.go#machine-output -->
