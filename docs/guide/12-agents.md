@@ -81,7 +81,7 @@ Add the minimal input to an ordinary regression test when that makes the defect 
 
 <!-- snippet: agents_test.go#shared-oracle -->
 
-Copy the literal from the failure report. The report prints each draw with `%#v`, which gives a Go literal for predeclared types: the line `xs (SliceOf(Int())) = []int{1}` gives `[]int{1}`. Check the type by hand for named types and sized integers, because their rendering omits it. Confirm that the regression test fails against the unchanged code. The suite keeps that check with the recorder from [Check that the property can fail](#check-that-the-property-can-fail). It runs the property and the regression test against a reverse with an off-by-one loop and asserts that both report the same message:
+Copy the literal from the failure report. The report prints each draw with `%#v`, which gives a Go literal for predeclared types: the line `xs (SliceOf(Int())) = []int{1}` gives `[]int{1}`. Check other values by hand: a sized integer or a named scalar type prints as a bare number, a named struct carries its package name, and a value longer than the report limit is cut unless you raise it with `ReportLimit`. Confirm that the regression test fails against the unchanged code. The suite keeps that check with the recorder from [Check that the property can fail](#check-that-the-property-can-fail). It runs the property and the regression test against a reverse with an off-by-one loop and asserts that both report the same message:
 
 <!-- snippet: agents_test.go#shared-oracle-mutant -->
 
