@@ -72,10 +72,11 @@ var flagJSON = flag.String("pbt.json", "", "append a JSON run report to this fil
 //     decoded. A not_replayed file was listed after the failure limit was
 //     reached. Identity is the failure identity for fails, and error is the
 //     read or decode error for invalid. Both are empty in other statuses.
-//     Stale indicates that the replay differs from the saved draw comments
-//     under the HealthStale comparison, regardless of health options. Each
-//     cleaned path appears once. NoReplay omits the testdata directory.
-//     CheckExists always emits an empty array.
+//     Stale indicates that the replay differs from the saved draw comments,
+//     regardless of health options. It is the draw comparison of HealthStale
+//     alone: for a discarded replay, read status. Each cleaned path appears
+//     once. NoReplay omits the testdata directory. CheckExists always emits
+//     an empty array.
 //   - witness: a case object like a failure, present only when CheckExists succeeds.
 //   - health: objects with kind (a HealthCheck constant name) and message.
 //   - statistics: cases, labels (Classify/Collect counts), classes (Aggregate

@@ -130,7 +130,8 @@ type T struct {
 	causal        *causalTrace // opt-in command boundaries, independent of shrink spans
 	timing        *caseTiming  // non-nil only for observed cases, including replays
 	health        *healthStats
-	discardSource string
+	discardSource string // what discarded the case, for HealthFilter and the note of a saved replay
+	discardCall   string // source of the latest discard call; recoverPanic copies it under mu
 	name          string
 
 	rng     *rand.Rand // source of fresh choices; nil when replaying
@@ -148,6 +149,7 @@ type T struct {
 	draws        []drawRecord
 	omitDrawSite bool
 	goExprs      bool // write top-level draws as Go expressions for ReportJSON
+	savedReplay  bool // record the caller of a user discard during file replay
 	labelDepth   int  // labeled draws in progress: the nesting the report shows
 
 	// Statistics of this test case, merged into the run's totals when the
@@ -292,8 +294,7 @@ func (t *T) beginSpan(label string) {
 		parent = int32(t.open[n-1])
 		depth = t.spans[parent].depth + 1
 		if depth > maxSpanDepth {
-			t.discardSource = "generator nesting limit"
-			t.discard(fmt.Sprintf("generators nested more than %d levels deep in %s; bound the recursion, for example with Sized", maxSpanDepth, label))
+			t.discardGenerator("generator nesting limit", fmt.Sprintf("generators nested more than %d levels deep in %s; bound the recursion, for example with Sized", maxSpanDepth, label))
 		}
 	}
 	t.spans = append(t.spans, span{label: label, start: int32(len(t.choices)), end: -1, parent: parent, depth: depth, seq: t.spanSeq})
@@ -336,6 +337,8 @@ func (t *T) execute(prop Property) {
 // recoverPanic must be deferred directly. Capture the body's outcome before
 // cleanup starts, and each cleanup's outcome before the next callback runs.
 // A discard cannot hide a failure, and the first failure keeps its identity.
+// The first discard keeps its reason too: it stopped the property, and a
+// cleanup that discards afterwards does not replace it.
 func (t *T) recoverPanic() {
 	rec := recover()
 	t.mu.Lock()
@@ -345,9 +348,10 @@ func (t *T) recoverPanic() {
 	case stopTest:
 		t.mark("")
 	case discardTest:
-		if !t.failed {
+		if !t.failed && !t.discarded {
 			t.discarded = true
 			t.discardReason = rec.reason
+			t.discardSource = t.discardCall
 		}
 	default:
 		stack := debug.Stack()
@@ -385,8 +389,26 @@ func (t *T) runCleanups() {
 	}
 }
 
-func (t *T) discard(reason string) {
+func (t *T) discard(reason string) { t.discardFrom("", reason) }
+
+// discardFrom discards the case and notes source, the text that names the
+// discard in HealthFilter and in the note of a discarded saved replay. The
+// source stays out of the panic value, which Recover hands to the property
+// and which must not depend on the phase of the run.
+func (t *T) discardFrom(source, reason string) {
+	t.mu.Lock()
+	t.discardCall = source
+	t.mu.Unlock()
 	panic(discardTest{reason: reason})
+}
+
+// A short generator name groups search discards for HealthFilter.
+// On a saved replay the reason already describes the generator.
+func (t *T) discardGenerator(name, reason string) {
+	if t.health == nil {
+		name = ""
+	}
+	t.discardFrom(name, reason)
 }
 
 // Name returns the name of the test that called Check.
@@ -464,6 +486,7 @@ func (t *T) mark(key string) {
 	t.failed = true
 	t.discarded = false
 	t.discardReason = ""
+	t.discardSource = ""
 }
 
 // callerKey names the first frame outside this package and the runtime,
@@ -651,10 +674,11 @@ func (t *T) runOnFail() {
 	}
 }
 
-// discardUser records the caller only for search cases, never during shrinking.
+// discardUser records the caller for search health checks and saved replays.
 func (t *T) discardUser(method, reason string) {
-	if t.health != nil {
-		t.discardSource = method + " at " + filepath.Base(callerKey())
+	var source string
+	if t.health != nil || t.savedReplay {
+		source = method + " at " + filepath.Base(callerKey())
 	}
-	t.discard(reason)
+	t.discardFrom(source, reason)
 }

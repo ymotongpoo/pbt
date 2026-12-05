@@ -7,7 +7,10 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"path/filepath"
 	"reflect"
+	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"unsafe"
@@ -243,5 +246,251 @@ func TestStaleWhitespaceAndEmptyDraws(t *testing.T) {
 	}
 	if note := staleDrawNote("saved", encodeCase(&T{}), &T{}); note != nil {
 		t.Fatal(note)
+	}
+}
+
+// savedStaleFixture stores size 1. Start the search at 2 so the tests can
+// choose each outcome even when a failing search case is replayed or shrunk.
+func checkStaleReplay(dir string, replay, search Property, opts ...Option) *fakeTB {
+	tb := &fakeTB{name: "stale"}
+	Check(tb, func(pt *T) {
+		if pt.Size() == 1 {
+			replay(pt)
+		} else if search != nil {
+			search(pt)
+		}
+	}, append([]Option{TestdataDir(dir), Sizes(2, 2), Checks(1), Seed(1), NoSave()}, opts...)...)
+	return tb
+}
+
+func TestStaleDiscardedReplayNote(t *testing.T) {
+	dir, saved := savedStaleFixture(t)
+	match := staleProperty(0, false)
+	skip := func(pt *T) { pt.Skip("expired") }
+	filter := Filter(Just(0), func(int) bool { return false })
+	var recursive Gen[int]
+	recursive = Custom("recursive", func(pt *T) int { return recursive.Draw(pt, "") })
+	for _, tc := range []struct {
+		name, method, reason string
+		draw, discard        Property
+		diff                 string
+	}{
+		{"assume", "Assume", "assumption failed", match, func(pt *T) { pt.Assume(false) }, ""},
+		{"skip", "Skip", "expired", match, skip, ""},
+		{"empty", "Skip", "", match, func(pt *T) { pt.Skip() }, ""},
+		{"skipf", "Skipf", "reason 7", match, func(pt *T) { pt.Skipf("reason %d", 7) }, ""},
+		{"skipnow", "SkipNow", "skipped", match, func(pt *T) { pt.SkipNow() }, ""},
+		{"different", "Skip", "expired", staleProperty(1, false), skip,
+			` at draw 1: saved "x (versioned) = 0"; replayed now "x (versioned) = 1"`},
+		{"unreached", "Skip", "expired", nil, skip,
+			` at draw 1: saved "x (versioned) = 0"; replayed now "(no draw)"`},
+		{"filter", "", fmt.Sprintf("Filter(Just(0)): no value satisfied the predicate in %d tries", maxFilterTries),
+			match, func(pt *T) { filter.Draw(pt, "y") },
+			` at draw 2: saved "(no draw)"; replayed now "y (Filter(Just(0))) = (the draw did not finish)"`},
+		{"nesting", "", fmt.Sprintf("generators nested more than %d levels deep in recursive; bound the recursion, for example with Sized", maxSpanDepth),
+			match, func(pt *T) { recursive.Draw(pt, "y") },
+			` at draw 2: saved "(no draw)"; replayed now "y (recursive) = (the draw did not finish)"`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			want := fmt.Sprintf("saved case %q is stale", saved)
+			if tc.diff == "" {
+				want += ": "
+			} else {
+				want += tc.diff + "; "
+			}
+			want += "the replay was discarded"
+			if tc.method != "" {
+				// Each discard function calls the method on its declaration line.
+				pc := reflect.ValueOf(tc.discard).Pointer()
+				file, line := runtime.FuncForPC(pc).FileLine(pc)
+				want += fmt.Sprintf(" by %s at %s:%d", tc.method, filepath.Base(file), line)
+			}
+			if tc.reason != "" {
+				want += " (" + tc.reason + ")"
+			}
+			want += ", so it does not count as a test"
+			for _, ignore := range []bool{false, true} {
+				report := filepath.Join(t.TempDir(), "report.jsonl")
+				opts := []Option{ReportJSON(report)}
+				if ignore {
+					opts = append(opts, IgnoreHealth(HealthStale))
+				}
+				tb := checkStaleReplay(dir, func(pt *T) {
+					if tc.draw != nil {
+						tc.draw(pt)
+					}
+					tc.discard(pt)
+				}, nil, opts...)
+				r := readReports(t, report)[0]
+				wantCases := []jsonSavedCase{{Path: saved, Source: "testdata", Status: "discarded", Stale: tc.diff != ""}}
+				var wantHealth []jsonHealth
+				if !ignore {
+					wantHealth = []jsonHealth{{Kind: "HealthStale", Message: want}}
+				}
+				if !slices.Equal(r.SavedCases, wantCases) || !slices.Equal(r.Health, wantHealth) {
+					t.Fatalf("ignore=%v: saved_cases = %+v, health = %+v; want %+v, %+v", ignore, r.SavedCases, r.Health, wantCases, wantHealth)
+				}
+				logged := slices.Contains(tb.logs, "[pbt] health: HealthStale: "+want+" (CheckHealth(HealthStale) makes this fail; IgnoreHealth(HealthStale) hides it)")
+				if len(tb.errors) != 0 || logged == ignore {
+					t.Fatalf("ignore=%v: %s", ignore, healthOutput(tb))
+				}
+			}
+		})
+	}
+}
+
+func TestStaleDiscardedReplayPaths(t *testing.T) {
+	dir, saved := savedStaleFixture(t)
+	match := staleProperty(0, false)
+	expired := func(pt *T) { match(pt); pt.Skip("expired") }
+	for _, mode := range []string{"automatic", "explicit", "explicit-only", "no-replay"} {
+		for _, limit := range []int{1, 2} {
+			for _, search := range []string{"pass", "fail", "give-up"} {
+				t.Run(fmt.Sprintf("%s/%d/%s", mode, limit, search), func(t *testing.T) {
+					opts := []Option{MaxFailures(limit), Checks(limit), Sizes(2, 3)}
+					explicit := mode == "explicit" || mode == "explicit-only"
+					if explicit {
+						opts = append(opts, ReplayFile(saved))
+					}
+					if mode == "explicit-only" || mode == "no-replay" {
+						opts = append(opts, NoReplay())
+					}
+					for _, ignore := range []bool{false, true} {
+						if ignore {
+							opts = append(opts, IgnoreHealth(HealthStale))
+						}
+						tb := checkStaleReplay(dir, expired, func(pt *T) {
+							switch search {
+							case "fail":
+								pt.Signature(fmt.Sprintf("size %d", pt.Size()))
+								pt.Error("search failed")
+							case "give-up":
+								pt.SkipNow()
+							}
+						}, opts...)
+						out := healthOutput(tb)
+						wantCount := 1
+						if mode == "no-replay" || ignore {
+							wantCount = 0
+						}
+						if strings.Count(out, fmt.Sprintf("health: HealthStale: saved case %q is stale", saved)) != wantCount ||
+							slices.Contains(tb.logs, "[pbt] replayed "+saved+": the case was discarded (expired)") != explicit {
+							t.Fatalf("ignore=%v: %s", ignore, out)
+						}
+						if (len(tb.errors) == 0) != (search == "pass") || (search == "fail" && len(tb.errors) != limit) ||
+							strings.Contains(out, "gave up after") != (search == "give-up") {
+							t.Fatalf("ignore=%v: %s", ignore, out)
+						}
+					}
+				})
+			}
+		}
+	}
+}
+
+func TestStaleDiscardedReplayOptions(t *testing.T) {
+	dir, _ := savedStaleFixture(t)
+	match := staleProperty(0, false)
+	discard := func(pt *T) { match(pt); pt.Assume(false) }
+	for _, tc := range []struct {
+		name       string
+		opts       []Option
+		note, fail bool
+	}{
+		{"default-checks", []Option{CheckHealth()}, true, false},
+		{"enforced", []Option{CheckHealth(HealthStale)}, true, true},
+		{"ignore-first", []Option{IgnoreHealth(HealthStale), CheckHealth(HealthStale), WarnHealth(HealthStale)}, false, false},
+		{"ignore-last", []Option{WarnHealth(HealthStale), CheckHealth(HealthStale), IgnoreHealth(HealthStale)}, false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tb := checkStaleReplay(dir, discard, nil, tc.opts...)
+			if out := healthOutput(tb); strings.Contains(out, "so it does not count as a test") != tc.note || (len(tb.errors) > 0) != tc.fail {
+				t.Fatal(out)
+			}
+		})
+	}
+}
+
+func TestStaleMatchingReplay(t *testing.T) {
+	dir, _ := savedStaleFixture(t)
+	for _, fails := range []bool{false, true} {
+		tb := checkStaleReplay(dir, staleProperty(0, fails), nil, CheckHealth(HealthStale))
+		if out := healthOutput(tb); strings.Contains(out, "HealthStale") || (len(tb.errors) > 0) != fails {
+			t.Fatal(out)
+		}
+	}
+}
+
+func TestDiscardSourceOnlyOnSavedReplay(t *testing.T) {
+	dir, saved := savedStaleFixture(t)
+	cfg, _ := newConfig([]Option{TestdataDir(dir), Seed(1)})
+	r := &runner{tb: &fakeTB{name: "stale"}, cfg: cfg, health: newHealthStats(), prop: (*T).SkipNow}
+	replay := r.replayFile(saved, "testdata")
+	if replay.health != nil || r.health.cases != 0 || replay.discardSource == "" {
+		t.Fatalf("saved replay: health = %p, cases = %d, source = %q", replay.health, r.health.cases, replay.discardSource)
+	}
+	if internal := r.run(replay.choices, replay.size, nil); internal.discardSource != "" {
+		t.Fatalf("internal replay recorded source %q", internal.discardSource)
+	}
+}
+
+func TestStaleDiscardedReplayEachFile(t *testing.T) {
+	dir, first := savedStaleFixture(t)
+	cfg, _ := newConfig([]Option{Seed(1), TestdataDir(dir)})
+	r := &runner{tb: &fakeTB{name: "stale"}, cfg: cfg, prop: staleProperty(0, true)}
+	second, err := r.save(r.run([]uint64{1}, 1, nil))
+	if err != nil || second == first {
+		t.Fatal(second, err)
+	}
+	tb := checkStaleReplay(dir, func(pt *T) { staleProperty(0, false)(pt); pt.Skip("expired") }, nil)
+	out := healthOutput(tb)
+	for _, path := range []string{first, second} {
+		if strings.Count(out, fmt.Sprintf("saved case %q is stale: the replay was discarded by Skip at ", path)) != 1 {
+			t.Fatalf("%s: %s", path, out)
+		}
+	}
+}
+
+func TestStaleDiscardAttribution(t *testing.T) {
+	dir, _ := savedStaleFixture(t)
+	match := staleProperty(0, false)
+	// The discard that stopped the property is named, not a later one in a cleanup.
+	out := healthOutput(checkStaleReplay(dir, func(pt *T) {
+		match(pt)
+		pt.Cleanup(func() { pt.Skip("cleanup") })
+		pt.Assume(false)
+	}, nil))
+	if !strings.Contains(out, "the replay was discarded by Assume at stale_test.go:") ||
+		!strings.Contains(out, "(assumption failed), so it does not count as a test") || strings.Contains(out, "cleanup") {
+		t.Fatal(out)
+	}
+	// A discard that the property recovered does not lend its caller to a later one.
+	out = healthOutput(checkStaleReplay(dir, func(pt *T) {
+		match(pt)
+		Recover(func() { pt.Skip("recovered") })
+		Filter(Just(0), func(int) bool { return false }).Draw(pt, "y")
+	}, nil))
+	if !strings.Contains(out, "the replay was discarded (Filter(Just(0)): no value satisfied") || strings.Contains(out, " by Skip") {
+		t.Fatal(out)
+	}
+}
+
+// Recover hands the panic value of a discard to the property. The value
+// holds the reason alone, in the search, which records the caller of a
+// discard, and in a replay, which does not.
+func TestDiscardPanicValueOmitsSource(t *testing.T) {
+	prop := func(pt *T) {
+		first := Recover(func() { pt.Skip("same") })
+		second := Recover(func() { pt.Skip("same") })
+		if first != second || fmt.Sprint(first) != "{same}" {
+			pt.Errorf("recovered %v and %v", first, second)
+		}
+	}
+	tb := &fakeTB{name: "stale"}
+	Check(tb, prop, Seed(1), Checks(3), NoSave(), NoReplay())
+	cfg, _ := newConfig([]Option{Seed(1)})
+	r := &runner{tb: &fakeTB{name: "stale"}, cfg: cfg, prop: prop}
+	if replay := r.run(nil, 1, nil); len(tb.errors) != 0 || replay.failed || replay.discarded {
+		t.Fatal(tb.errors, replay.messages)
 	}
 }

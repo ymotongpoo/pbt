@@ -93,7 +93,9 @@ func (s *shrinker) tryReplay(cand []uint64, realign *spanReplay) bool {
 		return false
 	}
 	s.steps++
-	t := s.r.runReplay(cand, s.cur.size, nil, realign)
+	t := s.r.newCase(cand, s.cur.size, nil)
+	t.realign = realign
+	s.r.runCase(t)
 	s.r.collectFailure(t)
 	if s.r.want(t) && !t.discarded && t.failKey == s.cur.failKey && simpler(t.choices, s.cur.choices) && preservesNoShrink(s.cur, t) {
 		s.cur = t
