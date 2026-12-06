@@ -199,8 +199,10 @@ var (
 // string and an address literal toward [0.0.0.0] or [IPv6:::], as in ""@a
 // and a@[0.0.0.0].
 //
-// net/mail.ParseAddress (Go 1.26) rejects some of these: the empty quoted
-// string, IPv4 literals with leading zeros, and IPv6 literals.
+// net/mail.ParseAddress rejects some of these: the empty quoted string,
+// IPv4 literals with leading zeros, and IPv6 literals. Go 1.26 rejects
+// every IPv6 literal; Go 1.27 accepts one whose tag is spelled "IPv6:" and
+// whose embedded IPv4 address, if any, has no leading zeros.
 func RFC5321Mailbox() pbt.Gen[string] {
 	return pbt.Custom("RFC5321Mailbox()", func(t *pbt.T) string {
 		local := smtpLocal.Draw(t, "")
@@ -242,9 +244,10 @@ var (
 // empty quoted string and a domain literal toward [], [0.0.0.0] or
 // [IPv6:::], as in ""@a and a@[].
 //
-// net/mail.ParseAddress (Go 1.26) rejects some of these: the empty quoted
-// string, domain literals other than a plain IPv4 address, comments before
-// the domain or around the local part, and folded lines.
+// net/mail.ParseAddress rejects some of these: the empty quoted string,
+// domain literals other than a plain IPv4 address, comments before the
+// domain or around the local part, and folded lines. Go 1.27 also accepts
+// the IPv6 literals, "IPv6:" and an IPv6 address; Go 1.26 rejects them.
 func RFC5322AddrSpec() pbt.Gen[string] {
 	return pbt.Custom("RFC5322AddrSpec()", func(t *pbt.T) string {
 		return aroundCFWS.Draw(t, "") + local5322.Draw(t, "") + aroundCFWS.Draw(t, "") + "@" +

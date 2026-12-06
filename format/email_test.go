@@ -4,8 +4,10 @@
 package format
 
 import (
+	"go/version"
 	"net/mail"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -158,15 +160,51 @@ func TestRFC5322AddrSpec(t *testing.T) {
 	shrinksTo(t, RFC5322AddrSpec(), always, all...)
 }
 
+// acceptsIPv6Literal reports whether net/mail.ParseAddress of the
+// toolchain v accepts an IPv6 address literal such as "a@[IPv6:::]". Go
+// 1.27 added the check of "IPv6:" to the domain literals of net/mail; an
+// unknown version, such as a development build, counts as a new one.
+func acceptsIPv6Literal(v string) bool {
+	if fields := strings.Fields(v); len(fields) > 0 {
+		v = fields[0]
+	}
+	return !version.IsValid(v) || version.Compare(v, "go1.27") >= 0
+}
+
+func TestAcceptsIPv6Literal(t *testing.T) {
+	for v, want := range map[string]bool{
+		"go1.25.0": false, "go1.26.8": false, "go1.27": true, "go1.27.4": true,
+		"go1.26.8 X:nocoverageredesign":                      false,
+		"devel go1.28-abcdef Mon Nov 23 12:00:00 2026 +0000": true,
+	} {
+		if got := acceptsIPv6Literal(v); got != want {
+			t.Errorf("acceptsIPv6Literal(%q) = %t, want %t", v, got, want)
+		}
+	}
+}
+
 // TestGoMailAddressDivergences pins what the godoc of RFC5321Mailbox and
 // RFC5322AddrSpec says about net/mail.ParseAddress.
 func TestGoMailAddressDivergences(t *testing.T) {
-	for _, s := range []string{`""@a`, `a@[001.002.003.004]`, `a@[IPv6:::]`, `a@[IPv6:1::2]`, `a@[]`, `a@[a b]`, `(c)a@b`, `a(c)@b`, `a@(c)b`, "a@b\r\n (c)"} {
+	for _, s := range []string{`""@a`, `a@[001.002.003.004]`, `a@[ipv6:::]`, `a@[IPV6:1::2]`, `a@[IPv6:::00.0.0.1]`, `a@[]`, `a@[a b]`, `(c)a@b`, `a(c)@b`, `a@(c)b`, "a@b\r\n (c)"} {
 		if checkMailbox(s) != "" && parseAddrSpec(s) != "" {
 			t.Fatalf("%q is valid under neither RFC 5321 nor RFC 5322", s)
 		}
 		if _, err := mail.ParseAddress(s); err == nil {
-			t.Errorf("net/mail.ParseAddress now accepts %q; update the godoc", s)
+			t.Errorf("net/mail.ParseAddress of %s now accepts %q; update the godoc", runtime.Version(), s)
+		}
+	}
+	accepts := acceptsIPv6Literal(runtime.Version())
+	for _, s := range []string{`a@[IPv6:::]`, `a@[IPv6:1::2]`, `a@[IPv6:::1.2.3.4]`} {
+		if checkMailbox(s) != "" || parseAddrSpec(s) != "" {
+			t.Fatalf("%q is not valid under both RFC 5321 and RFC 5322", s)
+		}
+		_, err := mail.ParseAddress(s)
+		if accepts && err != nil {
+			t.Errorf("net/mail.ParseAddress of %s rejects %q: %v; update the godoc", runtime.Version(), s, err)
+		}
+		if !accepts && err == nil {
+			t.Errorf("net/mail.ParseAddress of %s accepts %q; update the godoc", runtime.Version(), s)
 		}
 	}
 	for _, s := range []string{`a@b(c)`, `a@[1.2.3.4]`, `"a b"@c`, "\"a\tb\"@c", `a@3com`, `a@b!c`} {
