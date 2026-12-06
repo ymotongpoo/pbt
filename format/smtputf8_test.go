@@ -5,6 +5,7 @@ package format
 
 import (
 	"net/mail"
+	"runtime"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -125,10 +126,13 @@ func TestSMTPUTF8NetMail(t *testing.T) {
 			t.Errorf("ParseAddress(%q): %v", s, err)
 		}
 	}
-	for _, s := range []string{`""@é`, "a@[IPv6:::]", "a@[001.2.3.4]"} {
+	for _, s := range []string{`""@é`, "a@[ipv6:::]", "a@[001.2.3.4]"} {
 		if _, err := mail.ParseAddress(s); err == nil {
 			t.Errorf("ParseAddress(%q) unexpectedly accepted", s)
 		}
+	}
+	if _, err := mail.ParseAddress("é@[IPv6:::]"); (err == nil) != acceptsIPv6Literal(runtime.Version()) {
+		t.Errorf("ParseAddress(%q) of %s: err = %v", "é@[IPv6:::]", runtime.Version(), err)
 	}
 }
 
