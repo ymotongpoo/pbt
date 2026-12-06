@@ -41,7 +41,11 @@ the Markdown version of every guide page.
 
 ## Build and test
 
-There is no CI. Run the checks yourself before every commit.
+GitHub Actions (`.github/workflows/test.yml`) runs the checks of the root
+module on Go 1.25 and the newest release for every push to `main` and every
+pull request, and uploads the coverage of `pbt`, `fsm`, `format` and
+`cmd/pbtgen` to Codecov. It does not run the examples or the benchmark
+module, so run all the checks yourself before every commit.
 
 ```sh
 gofmt -l . && go vet ./... && go test ./...        # root module, includes the guide's listings
