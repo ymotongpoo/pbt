@@ -5,6 +5,19 @@ The notable changes of pbt are recorded here. The format follows
 [Semantic Versioning](https://semver.org/) with a major version of 0, so a
 minor version may change the API.
 
+## Unreleased
+
+### Fixed
+
+- `TestGoMailAddressDivergences` and `TestSMTPUTF8NetMail` in the package
+  `format` failed on Go 1.27, which made `net/mail.ParseAddress` accept
+  IPv6 address literals such as `a@[IPv6:::]`. The tests now expect the
+  behaviour of the running toolchain, and the documentation of
+  `RFC5321Mailbox` and `RFC5322AddrSpec` names the release: Go 1.27
+  accepts a literal whose tag is spelled `IPv6:` and whose embedded IPv4
+  address has no leading zeros, and still rejects the other forms that
+  RFC 5321 allows. The generators are unchanged. (#11)
+
 ## 0.8.2 - 2026-12-05
 
 ### Fixed
