@@ -6,6 +6,7 @@
 [![llms.txt][llms-badge]][llms]
 <br>
 [![Release][release-badge]][release]
+[![Coverage][codecov-badge]][codecov]
 [![Go version][go-badge]](go.mod)
 [![Dependencies][deps-badge]](go.mod)
 [![License][license-badge]](LICENSE.md)
@@ -182,6 +183,8 @@ case to make a run pass.
 [llms-badge]: https://img.shields.io/badge/agents-llms.txt-8A2BE2
 [release]: https://github.com/ymotongpoo/pbt/releases/latest
 [release-badge]: https://img.shields.io/github/v/release/ymotongpoo/pbt
+[codecov]: https://codecov.io/gh/ymotongpoo/pbt
+[codecov-badge]: https://codecov.io/gh/ymotongpoo/pbt/graph/badge.svg
 [go-badge]: https://img.shields.io/github/go-mod/go-version/ymotongpoo/pbt
 [deps-badge]: https://img.shields.io/badge/dependencies-none-brightgreen
 [license-badge]: https://img.shields.io/github/license/ymotongpoo/pbt
