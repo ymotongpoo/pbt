@@ -44,8 +44,8 @@ The guide's test runs `biggestProperty` with `Seed(1)` and `NoSave()` to capture
 
 Read it line by line.
 
-- The first line says how many cases passed before the failure, and how many shrink steps it took to reach the case shown. The failing case was found at size 13.
-- Every value the property drew is listed with its label, its generator and its value. The slice that failed first had 13 elements; the shrinker removed all but one and reduced that one to the smallest negative number. `[-1]` is the smallest input that still fails.
+- The first line says how many cases passed before the failure, and how many shrink steps it took to reach the case shown. The size parameter was 13 when the failing case was found.
+- Every value the property drew is listed with its label, its generator and its value. The first failing slice was `[-4]`, with one element. The shrinker changed `-4` to `-1`, the negative integer closest to zero.
 - The `error:` line is the message passed to `Fatalf`. Log lines, panics and the output of `OnFail` callbacks appear here as well.
 - The last line is the command that reproduces the run, seed included.
 
