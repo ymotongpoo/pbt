@@ -5,15 +5,18 @@
 // throughput as benchmarks, and shrinking quality and time as a test that
 // prints a table. Run it with:
 //
-//	go test -bench . -run TestCompareShrinking -v ./...
+//	go test -run '^(TestVolume|TestCompareShrinking)$' -v -rapid.nofailfile
 package bench
 
 import (
+	"flag"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"go.ymotongpoo.com/pbt"
 	"pgregory.net/rapid"
@@ -117,35 +120,84 @@ func BenchmarkPBTStringsSmall(b *testing.B) {
 	}
 }
 
-// TestVolume prints how much data each library generates in 100 cases,
-// which is what the throughput benchmarks must be read against.
-func TestVolume(t *testing.T) {
-	count := func(name string, run func(add func(strings, runes int))) {
-		strings, runes := 0, 0
-		run(func(s, r int) { strings += s; runes += r })
-		t.Logf("%-28s %6d strings %8d runes", name, strings, runes)
+const volumeSeeds = 6
+
+type stringVolume struct {
+	strings, runes int
+}
+
+func (v *stringVolume) add(values []string) {
+	v.strings += len(values)
+	for _, s := range values {
+		v.runes += utf8.RuneCountInString(s)
 	}
-	count("pbt default sizes", func(add func(int, int)) {
-		pbt.Check(&recorder{name: "v"}, func(t *pbt.T) {
-			for _, s := range pbt.SliceOf(pbt.String()).Draw(t, "ss") {
-				add(1, len([]rune(s)))
-			}
-		}, pbt.NoSave(), pbt.Checks(100), pbt.Seed(1))
+}
+
+type generationVolume struct {
+	ints        int
+	slice, tags stringVolume
+}
+
+func (v generationVolume) log(t *testing.T, name string) {
+	t.Helper()
+	t.Logf("%s: %.1f ints, %.1f strings (%.1f runes), %.1f point tags (%.1f runes)",
+		name, float64(v.ints)/volumeSeeds,
+		float64(v.slice.strings)/volumeSeeds, float64(v.slice.runes)/volumeSeeds,
+		float64(v.tags.strings)/volumeSeeds, float64(v.tags.runes)/volumeSeeds)
+}
+
+// TestVolume averages the amount of data per Check over seeds 1 through 6.
+// Each workload gets its own Check, just as it does in the benchmarks.
+func TestVolume(t *testing.T) {
+	var defaults, small, r generationVolume
+	pbtPoint, rapidPoint := pbt.Make[point](), rapid.Make[point]()
+
+	// rapid exposes seed selection through a flag. Restore it for other tests.
+	rapidSeed := flag.Lookup("rapid.seed").Value
+	originalSeed := rapidSeed.String()
+	t.Cleanup(func() {
+		if err := rapidSeed.Set(originalSeed); err != nil {
+			t.Error(err)
+		}
 	})
-	count("pbt Sizes(1, 6)", func(add func(int, int)) {
+	for seed := 1; seed <= volumeSeeds; seed++ {
+		opts := []pbt.Option{pbt.NoSave(), pbt.Checks(100), pbt.Seed(uint64(seed))}
 		pbt.Check(&recorder{name: "v"}, func(t *pbt.T) {
-			for _, s := range pbt.SliceOf(pbt.String()).Draw(t, "ss") {
-				add(1, len([]rune(s)))
-			}
-		}, pbt.NoSave(), pbt.Checks(100), pbt.Seed(1), pbt.Sizes(1, 6))
-	})
-	count("rapid", func(add func(int, int)) {
+			defaults.ints += len(pbt.SliceOf(pbt.Int()).Draw(t, "xs"))
+		}, opts...)
+		pbt.Check(&recorder{name: "v"}, func(t *pbt.T) {
+			defaults.slice.add(pbt.SliceOf(pbt.String()).Draw(t, "ss"))
+		}, opts...)
+		pbt.Check(&recorder{name: "v"}, func(t *pbt.T) {
+			defaults.tags.add(pbtPoint.Draw(t, "p").Tags)
+		}, opts...)
+
+		opts = append(opts, pbt.Sizes(1, 6))
+		pbt.Check(&recorder{name: "v"}, func(t *pbt.T) {
+			small.ints += len(pbt.SliceOf(pbt.Int()).Draw(t, "xs"))
+		}, opts...)
+		pbt.Check(&recorder{name: "v"}, func(t *pbt.T) {
+			small.slice.add(pbt.SliceOf(pbt.String()).Draw(t, "ss"))
+		}, opts...)
+
+		if err := rapidSeed.Set(strconv.Itoa(seed)); err != nil {
+			t.Fatal(err)
+		}
 		rapid.Check(&recorder{name: "v"}, func(t *rapid.T) {
-			for _, s := range rapid.SliceOf(rapid.String()).Draw(t, "ss") {
-				add(1, len([]rune(s)))
-			}
+			r.ints += len(rapid.SliceOf(rapid.Int()).Draw(t, "xs"))
 		})
-	})
+		rapid.Check(&recorder{name: "v"}, func(t *rapid.T) {
+			r.slice.add(rapid.SliceOf(rapid.String()).Draw(t, "ss"))
+		})
+		rapid.Check(&recorder{name: "v"}, func(t *rapid.T) {
+			r.tags.add(rapidPoint.Draw(t, "p").Tags)
+		})
+	}
+
+	defaults.log(t, "pbt default sizes")
+	t.Logf("pbt Sizes(1, 6): %.1f ints, %.1f strings (%.1f runes)",
+		float64(small.ints)/volumeSeeds, float64(small.slice.strings)/volumeSeeds, float64(small.slice.runes)/volumeSeeds)
+	r.log(t, "rapid")
 }
 
 // Shrinking: the same failing properties under both libraries. The table
@@ -266,8 +318,8 @@ func distinct(xs []int) bool {
 
 func TestCompareShrinking(t *testing.T) {
 	var b strings.Builder
-	fmt.Fprintf(&b, "\n%-44s | %-40s | %8s | %-40s | %8s\n", "property", "pbt minimum", "pbt", "rapid minimum", "rapid")
-	fmt.Fprintf(&b, "%s\n", strings.Repeat("-", 150))
+	fmt.Fprintf(&b, "\n%-44s | %-60s | %8s | %-40s | %8s\n", "property", "pbt minimum", "pbt", "rapid minimum", "rapid")
+	fmt.Fprintf(&b, "%s\n", strings.Repeat("-", 172))
 	for _, c := range comparisons {
 		rp := &recorder{name: "pbt"}
 		start := time.Now()
@@ -277,9 +329,9 @@ func TestCompareShrinking(t *testing.T) {
 		start = time.Now()
 		rapid.Check(rr, c.rapid)
 		rapidTime := time.Since(start)
-		fmt.Fprintf(&b, "%-44s | %-40s | %8v | %-40s | %8v\n", c.name,
-			trim(values(rp.errors, " = ", "[pbt] "), 40), pbtTime.Round(time.Millisecond),
-			trim(values(rr.logs, "] draw ", "[rapid] draw "), 40), rapidTime.Round(time.Millisecond))
+		fmt.Fprintf(&b, "%-44s | %-60s | %8v | %-40s | %8v\n", c.name,
+			values(rp.errors, " = ", "[pbt] "), pbtTime.Round(time.Millisecond),
+			values(rr.logs, "] draw ", "[rapid] draw "), rapidTime.Round(time.Millisecond))
 	}
 	t.Log(b.String())
 }
@@ -293,11 +345,4 @@ func values(report []string, marker, prefix string) string {
 		}
 	}
 	return strings.Join(out, "; ")
-}
-
-func trim(s string, n int) string {
-	if len(s) > n {
-		return s[:n-1] + "…"
-	}
-	return s
 }
