@@ -8,16 +8,17 @@ Measured on 2026-12-14 with Go 1.26.12 on Linux/amd64 (Intel Core Ultra 5
 
 One iteration is a `Check` of 100 passing cases that draw one value.
 Each cell is the median of six runs, one per seed from 1 through 6.
-Both libraries ran on the same logical CPU.
+Both libraries ran on the same logical CPU. The rapid column uses the
+default settings and the runs made alongside pbt v0.8.3.
 
-| Generator | pbt v0.1.0 | pbt v0.8.3 | rapid, v0.1.0 tree | rapid, v0.8.3 tree |
-| --- | ---: | ---: | ---: | ---: |
-| `SliceOf(Int())` | 394 µs | 463 µs | 92.7 µs | 92.7 µs |
-| `SliceOf(Int())`, `Sizes(1, 6)` | 168 µs | 199 µs | | |
-| `SliceOf(String())` | 14.39 ms | 15.85 ms | 363 µs | 375 µs |
-| `SliceOf(String())`, `Sizes(1, 6)` | 608 µs | 672 µs | | |
-| `MapOf(String(), Int())` | 15.67 ms | 17.65 ms | 462 µs | 476 µs |
-| `Make[point]()` (two ints and a string slice) | 15.96 ms | 2.81 ms | 457 µs | 466 µs |
+| Generator | pbt v0.1.0 | pbt v0.8.3 | rapid v1.3.0 |
+| --- | ---: | ---: | ---: |
+| `SliceOf(Int())` | 394 µs | 463 µs | 92.7 µs |
+| `SliceOf(Int())`, pbt `Sizes(1, 6)` | 168 µs | 199 µs | |
+| `SliceOf(String())` | 14.39 ms | 15.85 ms | 375 µs |
+| `SliceOf(String())`, pbt `Sizes(1, 6)` | 608 µs | 672 µs | |
+| `MapOf(String(), Int())` | 15.67 ms | 17.65 ms | 476 µs |
+| `Make[point]()` (two ints and a string slice) | 15.96 ms | 2.81 ms | 466 µs |
 
 With `Sizes(1, 6)`, the v0.8.3 benchmarks took about **2.15×** as long as
 rapid's defaults for integer slices and **1.79×** for string slices.
@@ -53,10 +54,11 @@ runes in its tags. The growth budget introduced in v0.4.0 caps the work
 of a derived value at `8*max(size, 1)` units across nested collections.
 The benchmark now measures smaller values. See the [v0.4.0 changelog](CHANGELOG.md#040---2026-11-24).
 
-The other pbt rows took **10–18%** longer in this run, with rapid
-changing by **0–3%** between trees. The two releases generated the
-same volume in both string-slice workloads. In a separate three-seed
-comparison of the growth-budget change (`93c6810`) with its parent
+The other pbt rows took **10–18%** longer in this run. Running the same
+rapid version alongside both pbt releases gave a **0–3%** difference in
+rapid's timings. The two pbt releases generated the same volume in both
+string-slice workloads. In a separate three-seed comparison of the
+growth-budget change (`93c6810`) with its parent
 (`f59ecff`), the string-slice benchmarks took 11–13% longer, while the
 integer-slice and map timings moved in both directions. The budget
 change added checks to the collection loop even for generators that
