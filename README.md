@@ -57,11 +57,11 @@ When the property fails, `Check` shrinks the input and reports every value
 the property drew:
 
 ```text
-[pbt] property failed after 3 passed checks and 21 shrink steps (size 4)
-[pbt] xs (SliceOfN(Int(), 1, -1)) = []int{0, 1}
-[pbt] error: biggest([0 1]) = 0, want 1
-[pbt] saved to testdata/pbt/TestBiggest/3f2a...; go test replays it until the file is deleted
-[pbt] reproduce: go test -run 'TestBiggest' -pbt.seed=0x1c3
+[pbt] property failed after 12 passed checks and 20 shrink steps (size 13)
+[pbt] xs (SliceOfN(Int(), 1, -1)) = []int{-1}
+[pbt] error: biggest([-1]) = 0, want -1
+[pbt] saved to testdata/pbt/TestBiggest/6a6ace295659fcc6a8c2fb16837afdaa; go test replays it until the file is deleted
+[pbt] reproduce: go test -run '^TestBiggest$' -pbt.seed=0x1
 ```
 
 Every later `go test` run replays the saved case, so a fixed bug stays
