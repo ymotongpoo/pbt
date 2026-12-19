@@ -5,6 +5,19 @@ The notable changes of pbt are recorded here. The format follows
 [Semantic Versioning](https://semver.org/) with a major version of 0, so a
 minor version may change the API.
 
+## Unreleased
+
+### Fixed
+
+- `MIGRATION.md` called rapid's fail files temporary files. rapid keeps
+  them under `testdata/rapid/<Test>/` and replays them before the search,
+  as pbt does with `testdata/pbt`. The page now maps the fail files,
+  `-rapid.failfile`, `-rapid.nofailfile` and `-rapid.steps`. A new section
+  lists three behaviours of rapid that a CI job can depend on and that pbt
+  does not share: the `RAPID_*` environment variables, the reduction under
+  `-short`, and the early end of the search before the test deadline, and
+  says what to use in pbt instead. The library is unchanged (#17).
+
 ## 0.8.3 - 2026-12-07
 
 ### Fixed
