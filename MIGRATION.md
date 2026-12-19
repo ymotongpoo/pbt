@@ -13,7 +13,10 @@ line by line. This page lists the correspondences and the differences.
 | `rapid.MakeCheck(prop)` | `pbt.MakeCheck(prop)` |
 | `rapid.MakeFuzz(prop)` | not provided; see the design document. Under `go test -cover`, `pbt.CoverageGuided()` or `-pbt.coverage` steers the search with the coverage of the run instead |
 | `-rapid.checks`, `-rapid.seed`, `-rapid.shrinktime` | `-pbt.checks`, `-pbt.seed`, `-pbt.shrinktime` |
-| `-rapid.failfile` (a temporary file) | failures are saved under `testdata/pbt/<Test>/` and replayed by `go test`; `-pbt.replay=FILE` or `pbt.ReplayFile(path)` replays one saved file in any test, and `pbt.NoReplay()` skips them |
+| fail files, saved under `testdata/rapid/<Test>/` and replayed before the search | saved cases, saved under `testdata/pbt/<Test>/` and replayed before the search; `pbt.NoReplay()` skips them |
+| `-rapid.failfile=FILE` | `-pbt.replay=FILE` or `pbt.ReplayFile(path)` replays one file that pbt saved, in any test; pbt cannot read a rapid fail file |
+| `-rapid.nofailfile` | `-pbt.nosave` or `pbt.NoSave()` |
+| `-rapid.steps`, the average number of `Repeat` actions | `pbt.Length(min, max)`, an option of `pbt.Commands`, bounds the number of commands instead |
 | `-rapid.v`, `-rapid.debug`, `-rapid.log` | `-pbt.v` or `pbt.Verbose()` logs the summary and every accepted shrink step |
 | `t.Skip`, `t.SkipNow` | the same, or `t.Assume(cond)` |
 
@@ -28,6 +31,40 @@ Shrinking in pbt keeps the kind of failure it started from, the assertion
 site or the panic site, so the counterexample reports the bug the search
 found rather than a simpler, unrelated one. `t.Signature(name)` names that
 identity when one assertion covers several causes.
+
+## Running in CI
+
+rapid and pbt differ in three ways that a CI job can depend on.
+
+- **Environment variables.** rapid reads a default for each of its flags
+  from an environment variable, such as `RAPID_CHECKS` or `RAPID_SEED`.
+  `RAPID_CHECKS=10000 go test -count=1 ./...` runs more checks in every
+  package that uses rapid, and the test binaries of the other packages do
+  not see the setting. rapid reads the variables before `go test` starts
+  to record them, so without `-count=1` a cached result can come back.
+  pbt has no such variables. A `-pbt.*` flag fails in a module where a test
+  binary does not link pbt, so name the packages whose test binaries link
+  pbt, as the
+  [review of a change](https://go.ymotongpoo.com/pbt/guide/12-agents#review-a-change-that-still-passes)
+  in chapter 12 of the guide does with `go list`.
+- **`-short`.** Under `-short`, rapid divides the number of checks by five
+  and the average number of `Repeat` actions by two, with integer
+  division, so `-rapid.checks=4` runs no new random check; saved fail
+  files still replay. pbt ignores `-short`. To keep a short
+  mode, choose the count in the test, for example with `pbt.Checks(20)`
+  when `testing.Short()` is true.
+- **The test deadline.** rapid reads the deadline of the test, which
+  `go test -timeout` sets. From the second case on, it ends the search when
+  less time is left than five average cases take, and the run passes if
+  at least one valid check passed. Its shrinking stops at the earlier of
+  its shrink-time limit and 10 seconds before the deadline, checked
+  between shrink steps. pbt does not shorten its search as the deadline
+  approaches. When Go's timeout comes first, it ends the test, and the
+  `Check` that was running can lose its final report. Bound the search with
+  `-pbt.budget` or `pbt.Budget(d)`, which pbt checks between cases, and
+  leave room in `-timeout` for the replay of saved cases, a case that is
+  running, and shrinking, which `-pbt.shrinktime` bounds for each
+  failure (30 seconds by default).
 
 ## Generators
 
