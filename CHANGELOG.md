@@ -5,6 +5,22 @@ The notable changes of pbt are recorded here. The format follows
 [Semantic Versioning](https://semver.org/) with a major version of 0, so a
 minor version may change the API.
 
+## Unreleased
+
+### Fixed
+
+- The commands of chapter 12 that list the packages whose test binaries
+  link pbt ran no package, or only part of them, and returned 0 when
+  `go list` failed, for example when one test package did not load. By
+  default the pipeline returned the status of `awk`, and even with
+  `pipefail` the loops over `$(pbt_packages)` ignored the status of the
+  list. `pbt_packages` now returns the status of a failing `go list` and
+  fails when no test binary links pbt, and the loops assign the list to a
+  variable before they use it. `run_reports` names a package whose
+  `go test` fails and goes on. The new `base_reports` removes the
+  worktree of the merge base even when its run fails, and the comparison
+  does not start after a failure. The library is unchanged (#16).
+
 ## 0.8.3 - 2026-12-07
 
 ### Fixed
