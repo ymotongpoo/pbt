@@ -148,15 +148,22 @@ git diff --diff-filter=DR --name-status "$base" HEAD -- ':(glob)**/testdata/pbt/
 
 Next, run each package whose test binary links pbt, and write one report per package. A test binary that does not link pbt rejects the `-pbt.*` flags, so `go test ./...` with these flags fails in a module that has other tests. `go test` runs each test binary in its package directory, so give `-pbt.json` an absolute path.
 
+If `go list` fails, `pbt_packages` discards its partial output and returns its status, so a package that does not load stops the step. A pipeline into `awk` would return the status of `awk` and run no package, or only the packages that `go list` printed before it failed. The loops assign the list to a variable before they use it, because a loop over `$(...)` ignores the status of the command inside, even under `set -e` and `pipefail`. `pbt_packages` also fails when no test binary links pbt. A failing `go test` prints a line and does not stop `run_reports`, because the report records a failing property; a package that does not build leaves no report.
+
 ```sh
 pbt_packages() {
-  go list -test -f '{{.ImportPath}} {{join .Deps " "}}' ./... |
-    awk '$1 ~ /\.test$/ && / go\.ymotongpoo\.com\/pbt( |$)/ { sub(/\.test$/, "", $1); print $1 }'
+  deps=$(go list -test -f '{{.ImportPath}} {{join .Deps " "}}' ./...) || return
+  pkgs=$(printf '%s\n' "$deps" |
+    awk '$1 ~ /\.test$/ && / go\.ymotongpoo\.com\/pbt( |$)/ { sub(/\.test$/, "", $1); print $1 }') || return
+  [ -n "$pkgs" ] || { echo "no test binary links pbt" >&2; return 1; }
+  printf '%s\n' "$pkgs"
 }
 run_reports() { # usage: run_reports DIR
-  mkdir -p "$1"
-  for pkg in $(pbt_packages); do
-    go test -count=1 "$pkg" -pbt.nosave -pbt.seed=1 -pbt.json="$1/$(echo "$pkg" | tr / _).jsonl"
+  pkgs=$(pbt_packages) || return
+  mkdir -p "$1" || return
+  printf '%s\n' "$pkgs" | while read -r pkg; do
+    go test -count=1 "$pkg" -pbt.nosave -pbt.seed=1 -pbt.json="$1/$(echo "$pkg" | tr / _).jsonl" ||
+      echo "$pkg: go test failed" >&2
   done
 }
 reports=$(mktemp -d)
@@ -175,7 +182,7 @@ jq -r '.test as $t | .saved_cases[]
 Then list the files under `testdata/pbt` that no report lists. A renamed or deleted test leaves its directory behind, and no run replays the files in it. The paths in `saved_cases` are relative to the package directory, so compare them package by package. The list also contains the files of a test that did not run, or that uses `NoReplay` or `TestdataDir`.
 
 ```sh
-for pkg in $(pbt_packages); do
+pkgs=$(pbt_packages) && printf '%s\n' "$pkgs" | while read -r pkg; do
   dir=$(go list -f '{{.Dir}}' "$pkg")
   [ -d "$dir/testdata/pbt" ] || continue
   (cd "$dir" && find testdata/pbt -type f | sort) > "$reports/files"
@@ -226,14 +233,18 @@ def compare($t; $x; $y):
   end
 ```
 
-Then run the merge base in a detached worktree with the same seed and flags, and compare the reports package by package:
+Then run the merge base in a detached worktree with the same seed and flags, and compare the reports package by package. `base_reports` removes the worktree even when the run fails, and the comparison does not start after a failure:
 
 ```sh
-prefix=$(git rev-parse --show-prefix)
-git worktree add --detach "$reports/base-tree" "$base"
-(cd "$reports/base-tree/$prefix" && run_reports "$reports/base")
-git worktree remove --force "$reports/base-tree"
-for f in "$reports"/base/*.jsonl; do
+base_reports() {
+  prefix=$(git rev-parse --show-prefix) || return
+  git worktree add --detach "$reports/base-tree" "$base" || return
+  base_status=0
+  (cd "$reports/base-tree/$prefix" && run_reports "$reports/base") || base_status=$?
+  git worktree remove --force "$reports/base-tree" || return
+  return "$base_status"
+}
+base_reports && for f in "$reports"/base/*.jsonl; do
   head="$reports/head/$(basename "$f")"
   if [ -f "$head" ]; then
     jq -n -r --slurpfile base "$f" --slurpfile head "$head" -f pbt-compare.jq
