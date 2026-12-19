@@ -113,11 +113,11 @@ A run normally stops at the first failure, shrinks it and reports it. A function
 [pbt] failure 1 of 2: property failed after 6 passed checks and 9 shrink steps (size 4)
 [pbt] s (StringOf(SampledFrom(10 values))) = "0"
 [pbt] error: parsePort("0") accepted 0
-[pbt] reproduce: go test -run 'TestPort' -pbt.seed=0x1 -pbt.failures=2
+[pbt] reproduce: go test -run '^TestPort$' -pbt.seed=0x1 -pbt.failures=2
 [pbt] failure 2 of 2: property failed after 6 passed checks and 108 shrink steps (size 8)
 [pbt] s (StringOf(SampledFrom(10 values))) = "7000"
 [pbt] error: parsePort("7000") rejected a valid port
-[pbt] reproduce: go test -run 'TestPort' -pbt.seed=0x1 -pbt.failures=2
+[pbt] reproduce: go test -run '^TestPort$' -pbt.seed=0x1 -pbt.failures=2
 ```
 
 By default, two failures are different when they fail at different lines, or panic with different types or at different places. That is the same identity that keeps a shrink on one bug (chapter 3). A failure that the shrinker meets on the way, failing in a new way, becomes one of the `n` as well. Each failure gets the full `ShrinkTime` budget. The second minimum, 7000, is a local one. The true boundary is 6554, but the path to it needs a larger digit in a later place, and the shrinker does not try that. Saved failures replay together, and a run that replays a failing saved case does not search for more. `CheckExists` ignores the option.
@@ -126,7 +126,9 @@ When several causes share one assertion, call `t.Signature` with a stable name f
 
 ## Seeds, saved cases and replay
 
-Every report ends with a `reproduce:` line that carries the seed of the run. Passing that seed with `-pbt.seed` repeats the same sequence of cases, including the failing one, on the same version of both the property code and pbt. Updating pbt can change the generated cases for a seed. In v0.3.2 the integer generation fix changes some seeded runs. In v0.4.0, `Make` generates different values for some recursive types, and the shrinker can reach other, smaller cases. A saved case replays its choices through the generators of the installed version. After an upgrade, a saved case of a property that uses `Make` on a recursive type can produce a different value.
+When a search finds a failure, the `reproduce:` line gives a command that runs the test again with the same seed. The command also carries `-pbt.checks`, `-pbt.startsize`, `-pbt.maxsize` and `-pbt.searchsteps` when the command line set them to a value other than the default and the test used that value, because they decide which cases the search reaches. Options in the test code apply again by themselves. A coverage-guided search depends on the coverage of the whole process, so replay its saved case instead.
+
+Run the command with the same version of both the property code and pbt. Updating pbt can change the generated cases for a seed. In v0.3.2 the integer generation fix changes some seeded runs. In v0.4.0, `Make` generates different values for some recursive types, and the shrinker can reach other, smaller cases. A saved case replays its choices through the generators of the installed version. After an upgrade, a saved case of a property that uses `Make` on a recursive type can produce a different value.
 
 The failing case is also saved under `testdata/pbt/<TestName>/<hash>` as a text file with the size, the drawn values as comments, and the choices. Every later `Check` of the same test replays the saved cases before generating new ones and fails if one still fails, so the regression case follows the code into version control. Keep the file as a regression case after fixing the bug. Removing it drops that replay; do not delete it just to make a run pass. Three options adjust this behavior: `NoSave` keeps a run from writing, `NoReplay` skips the saved cases, and `ReplayFile` or `-pbt.replay=FILE` replays one saved file in any test, which is how you hand a case from one test to another or reproduce a failure from a CI log. `go test` runs each test binary in its package directory, so a relative replay path, such as the `testdata/pbt/...` path in a report, starts from that directory.
 

@@ -39,7 +39,7 @@ The guide's test runs `biggestProperty` with `Seed(1)` and `NoSave()` to capture
 [pbt] property failed after 12 passed checks and 20 shrink steps (size 13)
 [pbt] xs (SliceOfN(Int(), 1, -1)) = []int{-1}
 [pbt] error: biggest([-1]) = 0, want -1
-[pbt] reproduce: go test -run 'TestBiggest' -pbt.seed=0x1
+[pbt] reproduce: go test -run '^TestBiggest$' -pbt.seed=0x1
 ```
 
 Read it line by line.

@@ -57,7 +57,7 @@ RFC 3339のタイムスタンプは、どれも同じ名前のレイアウトで
 [pbt] property failed after 1 passed checks and 19 shrink steps (size 2)
 [pbt] s (RFC3339()) = "1970-01-01T00:00:00z"
 [pbt] error: time.Parse rejects 1970-01-01T00:00:00z: parsing time "1970-01-01T00:00:00z" as "2006-01-02T15:04:05Z07:00": cannot parse "z" as "Z07:00"
-[pbt] reproduce: go test -run 'TestRFC3339' -pbt.seed=0x1
+[pbt] reproduce: go test -run '^TestRFC3339$' -pbt.seed=0x1
 ```
 
 RFC 3339は小文字の `z` と `t` を許しますが、`time.Parse` はそれらを受理しません。

@@ -165,11 +165,11 @@ Goは実行中の関数を中断できないので、`Deadline` はプロパテ�
 [pbt] failure 1 of 2: property failed after 6 passed checks and 9 shrink steps (size 4)
 [pbt] s (StringOf(SampledFrom(10 values))) = "0"
 [pbt] error: parsePort("0") accepted 0
-[pbt] reproduce: go test -run 'TestPort' -pbt.seed=0x1 -pbt.failures=2
+[pbt] reproduce: go test -run '^TestPort$' -pbt.seed=0x1 -pbt.failures=2
 [pbt] failure 2 of 2: property failed after 6 passed checks and 108 shrink steps (size 8)
 [pbt] s (StringOf(SampledFrom(10 values))) = "7000"
 [pbt] error: parsePort("7000") rejected a valid port
-[pbt] reproduce: go test -run 'TestPort' -pbt.seed=0x1 -pbt.failures=2
+[pbt] reproduce: go test -run '^TestPort$' -pbt.seed=0x1 -pbt.failures=2
 ```
 
 デフォルトでは、失敗した行が違うか、パニックの型か発生位置が違うとき、2つの失敗は異なるものとみなされます。
@@ -187,8 +187,13 @@ Goは実行中の関数を中断できないので、`Deadline` はプロパテ�
 
 ## シード、保存したケース、再実行
 
-すべての報告は、実行のシードを含む `reproduce:` の行で終わります。
-そのシードを `-pbt.seed` に渡すと、プロパティのコードとpbtのバージョンが同じであれば、失敗したケースを含む同じケースの列が繰り返されます。
+探索で失敗が見つかると、`reproduce:` の行に、同じシードでテストを再実行するコマンドが表示されます。
+`-pbt.checks`、`-pbt.startsize`、`-pbt.maxsize`、`-pbt.searchsteps` は、コマンドラインでデフォルトと異なる値を指定し、テストがその値を使った場合に、コマンドにも入ります。
+これらの値が、探索がどのケースまで到達するかを決めるからです。
+テストコードのオプションは、再実行でもそのまま適用されます。
+カバレッジ誘導探索はプロセス全体のカバレッジに依存するので、保存したケースを再実行してください。
+
+このコマンドは、元の実行と同じバージョンのプロパティのコードとpbtで実行してください。
 pbtを更新すると、同じシードから生成されるケースが変わることがあります。
 v0.3.2では整数生成の修正により、一部のシードで生成結果が変わります。
 v0.4.0では、一部の再帰的な型について `Make` が生成する値が変わり、縮小器が別の、より小さなケースに到達することがあります。

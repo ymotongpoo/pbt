@@ -87,12 +87,12 @@ Running it with `Seed(1)` and `MaxFailures(2)` produces:
 [pbt] failure was named "accepted invalid port"
 [pbt] s (StringOf(SampledFrom(10 values))) = "0"
 [pbt] error: parsePort("0"): accepted invalid port
-[pbt] reproduce: go test -run 'TestNamedPort' -pbt.seed=0x1 -pbt.failures=2
+[pbt] reproduce: go test -run '^TestNamedPort$' -pbt.seed=0x1 -pbt.failures=2
 [pbt] failure 2 of 2: property failed after 6 passed checks and 108 shrink steps (size 8)
 [pbt] failure was named "rejected valid port"
 [pbt] s (StringOf(SampledFrom(10 values))) = "7000"
 [pbt] error: parsePort("7000"): rejected valid port
-[pbt] reproduce: go test -run 'TestNamedPort' -pbt.seed=0x1 -pbt.failures=2
+[pbt] reproduce: go test -run '^TestNamedPort$' -pbt.seed=0x1 -pbt.failures=2
 ```
 
 The name replaces the assertion site, panic type and site, or stateful command check as the failure identity. Shrinking keeps that name, and `MaxFailures` counts different names as different failures. The same identity determines saved-file suffixes when collecting several failures and the replay comparison for `HealthFlaky`.
@@ -109,7 +109,7 @@ Before shrinking, `Check` replays the failing case once with the same choices. A
 [pbt] property failed after 55 passed checks and 3 shrink steps (size 42)
 [pbt] key (IntRange(0, 9)) = 4
 [pbt] error: cache miss for key 4
-[pbt] reproduce: go test -run 'TestCache' -pbt.seed=0x1
+[pbt] reproduce: go test -run '^TestCache$' -pbt.seed=0x1
 [pbt] health: HealthFlaky: the failure did not recur when its input was replayed (the replay passed); the original failure was at flaky_test.go:21 (IgnoreHealth(HealthFlaky) hides it)
 ```
 

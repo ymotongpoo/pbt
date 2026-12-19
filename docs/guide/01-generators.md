@@ -29,7 +29,7 @@ The generators of times and addresses follow the same rule as the integers: they
 [pbt] property failed after 39 passed checks and 13 shrink steps (size 40)
 [pbt] start (Time()) = time.Date(1970, time.January, 31, 23, 59, 59, 999999999, time.UTC)
 [pbt] error: next billing date 1970-03-03 is not in February
-[pbt] reproduce: go test -run 'TestBilling' -pbt.seed=0x1
+[pbt] reproduce: go test -run '^TestBilling$' -pbt.seed=0x1
 ```
 
 `AddDate` normalizes January 31 plus one month to March 3. The run found the last nanosecond of a month. The shrinker then moved it to January 1970, the month of the Unix epoch, which is where `Time` shrinks. `TimeRange(lo, hi)` keeps values in a range and in the location of `lo`. In a location with daylight saving time, it also moves values next to a change of offset: to the moment of the change, the nanosecond before it, or the half hours around it. `Zone` loads IANA time zones, by default a list of zones with unusual rules, and `FixedZone` draws fixed offsets.
@@ -76,7 +76,7 @@ A property that fails on a `User` reports the user and, under it, the labeled pa
 [pbt]   name (StringOfN(SampledFrom(26 values), 1, 12)) = "aaaaaaaaa"
 [pbt]   age (IntRange(0, 120)) = 0
 [pbt] error: display name "Aaaaaaaaa" is too long for the badge
-[pbt] reproduce: go test -run 'TestDisplayName' -pbt.seed=0x1
+[pbt] reproduce: go test -run '^TestDisplayName$' -pbt.seed=0x1
 ```
 
 The name shrank to the shortest string that still breaks the length check, nine letters of `a`, and the age to 0 because it played no part in the failure. A report lists labeled draws up to three levels deep and cuts each value at 2000 characters; the `ReportDepth` and `ReportLimit` options change both.

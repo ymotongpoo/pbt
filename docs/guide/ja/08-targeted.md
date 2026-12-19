@@ -50,7 +50,7 @@ pbtはそれまでで最良のケースの選択を変異させ、効用が高�
 [pbt] jobs (SliceOf(IntRange(1, 10))) = []int{3, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 1}
 [pbt] workers (IntRange(1, 4)) = 1
 [pbt] error: a job waited 101
-[pbt] reproduce: go test -run 'TestPool' -pbt.seed=0x1
+[pbt] reproduce: go test -run '^TestPool$' -pbt.seed=0x1
 ```
 
 報告には、失敗したケースのすべての効用が載ります。
@@ -82,7 +82,7 @@ pbtはそれまでで最良のケースの選択を変異させ、効用が高�
 [pbt] utility comparisons = 21
 [pbt] xs (SliceOfN(IntRange(0, 9), 0, 10)) = []int{0, 1, 2, 3, 5, 4, 4}
 [pbt] error: scan used 21 comparisons, limit 20
-[pbt] reproduce: go test -run 'TestScanWork' -pbt.seed=0x1
+[pbt] reproduce: go test -run '^TestScanWork$' -pbt.seed=0x1
 ```
 
 実際のプロジェクトでは、経過時間も同じように扱えます。
