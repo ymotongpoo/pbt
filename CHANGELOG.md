@@ -5,6 +5,21 @@ The notable changes of pbt are recorded here. The format follows
 [Semantic Versioning](https://semver.org/) with a major version of 0, so a
 minor version may change the API.
 
+## Unreleased
+
+### Fixed
+
+- The seed form of the `reproduce:` command left out `-pbt.checks`,
+  `-pbt.startsize`, `-pbt.maxsize` and `-pbt.searchsteps`. Without the
+  saved case, for example on a fresh checkout or after `-pbt.nosave`, the
+  printed command could miss a failure that the run found with these
+  flags. The command now carries each of them whose value differs from
+  the default and is the value the test used. The text report and
+  `failures[].reproduce` of the JSON report now come from one builder, so
+  the text report anchors and escapes each segment of the test name in
+  `-run`, as the JSON report did. The quoted reports of the guide and the
+  README show the new line (#15).
+
 ## 0.8.3 - 2026-12-07
 
 ### Fixed
