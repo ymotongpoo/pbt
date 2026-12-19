@@ -140,9 +140,93 @@ func TestReportJSONStatisticsAndBudget(t *testing.T) {
 		}
 	})
 }
-func TestReportJSONMultipleSavedAndReplay(t *testing.T) {
+
+func setReportFlag(t *testing.T, flag *int, value int) {
+	t.Helper()
+	old := *flag
+	*flag = value
+	t.Cleanup(func() { *flag = old })
+}
+
+// setSearchFlags gives the flags that the reproduce command can carry
+// known values, so that flags passed to go test do not change the result.
+func setSearchFlags(t *testing.T, checks, startSize, maxSize, search, failures int) {
+	t.Helper()
+	setReportFlag(t, flagChecks, checks)
+	setReportFlag(t, flagStartSize, startSize)
+	setReportFlag(t, flagMaxSize, maxSize)
+	setReportFlag(t, flagSearch, search)
+	setReportFlag(t, flagFailures, failures)
+}
+
+func TestShellQuote(t *testing.T) {
+	if got, want := shellQuote("pbt's cases"), `'pbt'"'"'s cases'`; got != want {
+		t.Fatalf("shellQuote = %s, want %s", got, want)
+	}
+}
+
+func TestReproduceChecks(t *testing.T) {
+	setSearchFlags(t, 20000, defaultStartSize, defaultMaxSize, defaultSearchSteps, 1)
 	path := filepath.Join(t.TempDir(), "report.jsonl")
-	dir := t.TempDir()
+	tb := &fakeTB{name: "TestRare/a+b"}
+	prop := func(pt *T) {
+		if n := IntRange(0, 3000).Draw(pt, "n"); n == 1234 {
+			pt.Fatalf("hit %d", n)
+		}
+	}
+	Check(tb, prop, Seed(1), NoSave(), NoReplay(), ReportJSON(path))
+	report := readReports(t, path)[0]
+	if report.Passed < defaultChecks || len(report.Failures) != 1 || len(tb.errors) != 1 {
+		t.Fatalf("wanted a failure past the default check count: %+v", report)
+	}
+	const prefix = `go test -run '^TestRare$/^a\+b$'`
+	const want = prefix + " -pbt.seed=0x1 -pbt.checks=20000"
+	command := report.Failures[0].Reproduce
+	if command != want || !slices.Contains(strings.Split(tb.errors[0], "\n"), "[pbt] reproduce: "+want) {
+		t.Fatalf("want %s\nJSON: %s\ntext: %s", want, command, tb.errors[0])
+	}
+	var seed uint64
+	var checks int
+	if _, err := fmt.Sscanf(strings.TrimPrefix(command, prefix), " -pbt.seed=0x%x -pbt.checks=%d", &seed, &checks); err != nil {
+		t.Fatal(err)
+	}
+	*flagChecks = defaultChecks
+	replay := &fakeTB{name: tb.name}
+	Check(replay, prop, Seed(seed), Checks(checks), NoSave(), NoReplay(), ReportJSON(path))
+	again := readReports(t, path)[1]
+	if again.Passed != report.Passed || len(again.Failures) != 1 || !slices.Equal(again.Failures[0].Messages, []string{"hit 1234"}) {
+		t.Fatal(again)
+	}
+}
+
+func TestReproduceSizeAndSearchFlags(t *testing.T) {
+	setSearchFlags(t, 250, 5, 60, 234, 1)
+	for _, tc := range []struct {
+		name string
+		opts []Option
+		want string
+	}{
+		{"flags", nil, " -pbt.checks=250 -pbt.startsize=5 -pbt.maxsize=60 -pbt.searchsteps=234"},
+		{"failures", []Option{MaxFailures(3)}, " -pbt.checks=250 -pbt.startsize=5 -pbt.maxsize=60 -pbt.searchsteps=234 -pbt.failures=3"},
+		{"checks option", []Option{Checks(7), MaxFailures(3)}, " -pbt.startsize=5 -pbt.maxsize=60 -pbt.searchsteps=234 -pbt.failures=3"},
+		{"overrides", []Option{Sizes(2, 50), SearchSteps(12)}, " -pbt.checks=250"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tb := &fakeTB{name: "TestSize"}
+			opts := []Option{Seed(42), NoSave(), NoReplay()}
+			Check(tb, func(pt *T) { pt.Fatal("fail") }, append(opts, tc.opts...)...)
+			want := "[pbt] reproduce: go test -run '^TestSize$' -pbt.seed=0x2a" + tc.want
+			if len(tb.errors) != 1 || !slices.Contains(strings.Split(tb.errors[0], "\n"), want) {
+				t.Fatalf("want %s\ngot %v", want, tb.errors)
+			}
+		})
+	}
+}
+
+func TestReportJSONMultipleSavedAndReplay(t *testing.T) {
+	setSearchFlags(t, defaultChecks, defaultStartSize, 60, defaultSearchSteps, 1)
+	path := filepath.Join(t.TempDir(), "report.jsonl")
+	dir := filepath.Join(t.TempDir(), "pbt's cases")
 	tb := &fakeTB{name: t.Name()}
 	prop := func(pt *T) {
 		x := IntRange(0, 10).Draw(pt, "x")
@@ -155,27 +239,39 @@ func TestReportJSONMultipleSavedAndReplay(t *testing.T) {
 	opts := []Option{ReportJSON(path), TestdataDir(dir), Seed(1), Checks(100), MaxFailures(2)}
 	Check(tb, prop, opts...)
 	first := readReports(t, path)[0]
-	if len(first.Failures) != 2 {
-		t.Fatal(first)
+	if len(first.Failures) != 2 || len(tb.errors) != 2 {
+		t.Fatal(first, tb.errors)
 	}
 	var saved []jsonSavedCase
-	for _, f := range first.Failures {
+	prefix := "go test -run '^" + t.Name() + "$'"
+	for i, f := range first.Failures {
 		if _, err := os.Stat(f.SavedPath); err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(f.Reproduce, "-pbt.replay=") || f.Headline == "" || len(f.Draws) != 1 {
+		if f.Reproduce != prefix+" -pbt.replay="+shellQuote(f.SavedPath)+" -pbt.failures=2" || f.Headline == "" || len(f.Draws) != 1 {
 			t.Fatal(f)
+		}
+		want := "[pbt] reproduce: " + prefix + " -pbt.seed=0x1 -pbt.maxsize=60 -pbt.failures=2"
+		if !slices.Contains(strings.Split(tb.errors[i], "\n"), want) {
+			t.Fatalf("want %s\ngot %s", want, tb.errors[i])
 		}
 		saved = append(saved, jsonSavedCase{Path: f.SavedPath, Source: "testdata", Status: "fails", Identity: f.Identity})
 	}
 	slices.SortFunc(saved, func(a, b jsonSavedCase) int { return strings.Compare(a.Path, b.Path) })
+	tb.errors = nil
 	Check(tb, prop, opts...)
 	second := readReports(t, path)[1]
-	if len(second.Failures) != 2 || second.Passed != 0 || second.Rejected != 0 {
-		t.Fatal(second)
+	if len(second.Failures) != 2 || len(tb.errors) != 2 || second.Passed != 0 || second.Rejected != 0 {
+		t.Fatal(second, tb.errors)
 	}
 	if !slices.Equal(second.SavedCases, saved) {
 		t.Fatalf("saved_cases = %+v, want %+v", second.SavedCases, saved)
+	}
+	for i, f := range second.Failures {
+		want := prefix + " -pbt.replay=" + shellQuote(saved[i].Path) + " -pbt.failures=2"
+		if f.Reproduce != want || !slices.Contains(strings.Split(tb.errors[i], "\n"), "[pbt] reproduce: "+want) {
+			t.Fatalf("want %s\nJSON: %s\ntext: %s", want, f.Reproduce, tb.errors[i])
+		}
 	}
 
 	Check(tb, prop, append(opts, MaxFailures(1))...)

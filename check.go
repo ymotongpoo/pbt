@@ -279,7 +279,7 @@ func newConfig(opts []Option) (config, error) {
 // and fails if one of them still fails. It then runs the property for the
 // configured number of cases with sizes growing from the start size to the
 // maximum. On failure it shrinks the input, saves it, and reports every
-// value the property drew together with the seed that reproduces the run.
+// value the property drew together with the command to reproduce the run.
 func Check(tb TB, prop Property, opts ...Option) {
 	tb.Helper()
 	cfg, err := newConfig(opts)
@@ -336,7 +336,7 @@ func Check(tb TB, prop Property, opts ...Option) {
 			trailer = append(trailer, fmt.Sprintf("saved to %s; go test replays it until the file is deleted", path))
 		}
 	}
-	trailer = append(trailer, fmt.Sprintf("reproduce: go test -run '%s' -pbt.seed=0x%x", tb.Name(), cfg.seed))
+	trailer = append(trailer, "reproduce: "+r.reproduceCommand(""))
 	r.report(minimal, fmt.Sprintf("property failed after %d passed checks and %d shrink steps", passed, steps), trailer)
 }
 

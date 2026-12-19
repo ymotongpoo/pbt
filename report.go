@@ -5,6 +5,7 @@ package pbt
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 	"unicode/utf8"
 )
@@ -16,6 +17,35 @@ const defaultReportDepth = 3
 // defaultValueLimit is how many characters of one drawn value a report
 // shows before it cuts the text; the ReportLimit option changes it.
 const defaultValueLimit = 2000
+
+func (r *runner) reproduceCommand(path string) string {
+	parts := strings.Split(r.tb.Name(), "/")
+	for i, p := range parts {
+		parts[i] = "^" + regexp.QuoteMeta(p) + "$"
+	}
+	command := "go test -run " + shellQuote(strings.Join(parts, "/"))
+	if path != "" {
+		command += " -pbt.replay=" + shellQuote(path)
+	} else {
+		command += fmt.Sprintf(" -pbt.seed=0x%x", r.cfg.seed)
+		// Test options apply again on rerun. Only repeat effective non-default flags.
+		addFlag := func(name string, effective, flagValue, defaultValue int) {
+			if effective == flagValue && flagValue != defaultValue {
+				command += fmt.Sprintf(" -pbt.%s=%d", name, effective)
+			}
+		}
+		addFlag("checks", r.cfg.checks, *flagChecks, defaultChecks)
+		addFlag("startsize", r.cfg.startSize, *flagStartSize, defaultStartSize)
+		addFlag("maxsize", r.cfg.maxSize, *flagMaxSize, defaultMaxSize)
+		addFlag("searchsteps", r.cfg.search, *flagSearch, defaultSearchSteps)
+	}
+	if r.cfg.maxFailures > 1 {
+		command += fmt.Sprintf(" -pbt.failures=%d", r.cfg.maxFailures)
+	}
+	return command
+}
+
+func shellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", "'\"'\"'") + "'" }
 
 // report writes the counterexample to the test log and marks the test as
 // failed.

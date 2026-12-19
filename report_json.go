@@ -11,8 +11,6 @@ import (
 	"io"
 	"math"
 	"os"
-	"regexp"
-	"strings"
 	"sync"
 	"time"
 )
@@ -308,19 +306,6 @@ func (r *runner) outputHealth() {
 func (r *runner) caseReport(t *T, headline string) jsonCase {
 	t.runOnFail()
 	path := r.output.paths[t.failKey]
-	parts := strings.Split(r.tb.Name(), "/")
-	for i, p := range parts {
-		parts[i] = "^" + regexp.QuoteMeta(p) + "$"
-	}
-	reproduce := "go test -run " + shellQuote(strings.Join(parts, "/"))
-	if path != "" {
-		reproduce += " -pbt.replay=" + shellQuote(path)
-	} else {
-		reproduce += fmt.Sprintf(" -pbt.seed=0x%x", r.cfg.seed)
-	}
-	if r.cfg.maxFailures > 1 {
-		reproduce += fmt.Sprintf(" -pbt.failures=%d", r.cfg.maxFailures)
-	}
 	var panicked *jsonPanic
 	if t.panicVal != nil {
 		frames := userFrames(t.stack, 8, r.cfg.verbose)
@@ -334,11 +319,10 @@ func (r *runner) caseReport(t *T, headline string) jsonCase {
 	messages := append([]string{}, t.messages...)
 	t.mu.Unlock()
 	return jsonCase{
-		Identity: t.failKey, Headline: headline, Draws: r.caseDraws(t), SavedPath: path, Reproduce: reproduce,
+		Identity: t.failKey, Headline: headline, Draws: r.caseDraws(t), SavedPath: path, Reproduce: r.reproduceCommand(path),
 		Messages: messages, Logs: logs, Panic: panicked, Stateful: reportStateful(t.stateful, r.cfg.valueLimit),
 	}
 }
-func shellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", "'\"'\"'") + "'" }
 
 func reportStateful(f *statefulFailure, limit int) *jsonStatefulFailure {
 	if f == nil {
