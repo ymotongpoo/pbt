@@ -250,15 +250,30 @@ git diff --diff-filter=DR --name-status "$base" HEAD -- ':(glob)**/testdata/pbt/
 pbtをリンクしないテストバイナリは `-pbt.*` のフラグを受け付けないので、ほかのテストがあるモジュールでは、これらのフラグを付けた `go test ./...` が失敗します。
 `go test` は各テストバイナリをパッケージのディレクトリで実行するので、`-pbt.json` には絶対パスを渡します。
 
+`go list` が失敗すると、`pbt_packages` は途中までの出力を捨てて、その終了ステータスを返します。
+そのため、読み込めないパッケージがあると、この手順はそこで止まります。
+`awk` へのパイプラインのままだと `awk` の終了ステータスが返り、パッケージを1つも走らせないか、`go list` が失敗する前に出力したパッケージだけを走らせます。
+ループは一覧をいったん変数に代入してから使います。
+`$(...)` を回すループは、`set -e` や `pipefail` があっても、中のコマンドの終了ステータスを見ないからです。
+`pbt_packages` は、pbtをリンクするテストバイナリが1つもないときにも失敗します。
+`go test` が失敗すると `run_reports` は1行を表示し、止まらずに次のパッケージへ進みます。
+失敗したプロパティはレポートに記録されるからです。
+ビルドできないパッケージは、レポートを残しません。
+
 ```sh
 pbt_packages() {
-  go list -test -f '{{.ImportPath}} {{join .Deps " "}}' ./... |
-    awk '$1 ~ /\.test$/ && / go\.ymotongpoo\.com\/pbt( |$)/ { sub(/\.test$/, "", $1); print $1 }'
+  deps=$(go list -test -f '{{.ImportPath}} {{join .Deps " "}}' ./...) || return
+  pkgs=$(printf '%s\n' "$deps" |
+    awk '$1 ~ /\.test$/ && / go\.ymotongpoo\.com\/pbt( |$)/ { sub(/\.test$/, "", $1); print $1 }') || return
+  [ -n "$pkgs" ] || { echo "no test binary links pbt" >&2; return 1; }
+  printf '%s\n' "$pkgs"
 }
 run_reports() { # usage: run_reports DIR
-  mkdir -p "$1"
-  for pkg in $(pbt_packages); do
-    go test -count=1 "$pkg" -pbt.nosave -pbt.seed=1 -pbt.json="$1/$(echo "$pkg" | tr / _).jsonl"
+  pkgs=$(pbt_packages) || return
+  mkdir -p "$1" || return
+  printf '%s\n' "$pkgs" | while read -r pkg; do
+    go test -count=1 "$pkg" -pbt.nosave -pbt.seed=1 -pbt.json="$1/$(echo "$pkg" | tr / _).jsonl" ||
+      echo "$pkg: go test failed" >&2
   done
 }
 reports=$(mktemp -d)
@@ -284,7 +299,7 @@ jq -r '.test as $t | .saved_cases[]
 走らなかったテストや、`NoReplay` か `TestdataDir` を使うテストのファイルも、この一覧に入ります。
 
 ```sh
-for pkg in $(pbt_packages); do
+pkgs=$(pbt_packages) && printf '%s\n' "$pkgs" | while read -r pkg; do
   dir=$(go list -f '{{.Dir}}' "$pkg")
   [ -d "$dir/testdata/pbt" ] || continue
   (cd "$dir" && find testdata/pbt -type f | sort) > "$reports/files"
@@ -338,13 +353,18 @@ def compare($t; $x; $y):
 ```
 
 続いて、マージベースを切り離したworktreeで同じシードとフラグで走らせ、パッケージごとにレポートを比べます。
+`base_reports` は実行が失敗してもworktreeを削除し、失敗したときは比較を始めません。
 
 ```sh
-prefix=$(git rev-parse --show-prefix)
-git worktree add --detach "$reports/base-tree" "$base"
-(cd "$reports/base-tree/$prefix" && run_reports "$reports/base")
-git worktree remove --force "$reports/base-tree"
-for f in "$reports"/base/*.jsonl; do
+base_reports() {
+  prefix=$(git rev-parse --show-prefix) || return
+  git worktree add --detach "$reports/base-tree" "$base" || return
+  base_status=0
+  (cd "$reports/base-tree/$prefix" && run_reports "$reports/base") || base_status=$?
+  git worktree remove --force "$reports/base-tree" || return
+  return "$base_status"
+}
+base_reports && for f in "$reports"/base/*.jsonl; do
   head="$reports/head/$(basename "$f")"
   if [ -f "$head" ]; then
     jq -n -r --slurpfile base "$f" --slurpfile head "$head" -f pbt-compare.jq
