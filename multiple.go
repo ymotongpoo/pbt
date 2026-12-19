@@ -89,14 +89,9 @@ func (r *runner) checkMultiple() {
 				trailer = append(trailer, fmt.Sprintf("could not save the counterexample: %v", err))
 			} else {
 				trailer = append(trailer, fmt.Sprintf("saved to %s; go test replays it until the file is deleted", path))
-
 			}
 		}
-		if replayed {
-			trailer = append(trailer, fmt.Sprintf("reproduce: go test -run '%s' -pbt.replay='%s' -pbt.failures=%d", r.tb.Name(), source, r.cfg.maxFailures))
-		} else {
-			trailer = append(trailer, fmt.Sprintf("reproduce: go test -run '%s' -pbt.seed=0x%x -pbt.failures=%d", r.tb.Name(), r.cfg.seed, r.cfg.maxFailures))
-		}
+		trailer = append(trailer, "reproduce: "+r.reproduceCommand(source))
 		results = append(results, result{t, headline, trailer, r.healthExtra})
 	}
 	for i, result := range results {
