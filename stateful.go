@@ -306,6 +306,9 @@ func drawSteps(t *T, gen func() CommandGen, firstID, minLen, maxLen int) []Step 
 			t.endSpan()
 			return steps
 		}
+		if minLen != maxLen {
+			t.spans[t.open[len(t.open)-1]].keep = true
+		}
 		cmd, ok := drawCommand(t, gen())
 		t.endSpan()
 		if !ok {

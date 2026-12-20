@@ -96,3 +96,99 @@ func TestShrinkDeletesACommandAnEarlierSampleDependsOn(t *testing.T) {
 	}
 	t.Logf("lengths after shrinking: %v", lengths)
 }
+
+type ticketQueue struct {
+	next int
+	open []int
+}
+
+func (q *ticketQueue) issue() (int, bool) {
+	const capacity = 5
+	if len(q.open) == capacity {
+		q.open = q.open[1:] // bug: drops oldest instead of refusing
+	}
+	q.next++
+	q.open = append(q.open, q.next)
+	return q.next, true
+}
+
+func (q *ticketQueue) close(id int) bool {
+	i := slices.Index(q.open, id)
+	if i < 0 {
+		return false
+	}
+	q.open = slices.Delete(q.open, i, i+1)
+	return true
+}
+
+type issuedTicket struct {
+	id int
+	ok bool
+}
+
+// zeroChoiceBranchProperty is the reproducer of issue #27: the command
+// generator returns Just(issue) when the model is empty (drawing no choice)
+// and a Frequency otherwise. The shortest failing program has 6 issue commands.
+func zeroChoiceBranchProperty(t *T) {
+	const capacity = 5
+	var q *ticketQueue
+	var open []Var
+
+	issue := Just(Command{
+		Name: "issue",
+		Run: func(Env) any {
+			id, ok := q.issue()
+			return issuedTicket{id, ok}
+		},
+		Next: func(v Var) {
+			if len(open) < capacity {
+				open = append(open, v)
+			}
+		},
+		Post: func(_ Env, got any) error {
+			if ok := got.(issuedTicket).ok; ok != (len(open) < capacity) {
+				return fmt.Errorf("issue with %d open tickets returned %t", len(open), ok)
+			}
+			return nil
+		},
+	})
+	closeTicket := func() CommandGen {
+		return Map(SampledFrom(open), func(v Var) Command {
+			return Command{
+				Name: "close", Args: []any{v},
+				Pre:  func() bool { return slices.Contains(open, v) },
+				Run:  func(env Env) any { return q.close(Resolve[issuedTicket](env, v).id) },
+				Next: func(Var) { open = slices.DeleteFunc(open, func(o Var) bool { return o == v }) },
+			}
+		})
+	}
+	commands := func() CommandGen {
+		if len(open) == 0 {
+			return issue
+		}
+		return Frequency(W(3, issue), W(2, closeTicket()))
+	}
+	init := func() { q, open = &ticketQueue{}, nil }
+
+	Commands(init, commands).Draw(t, "cmds").RunSequential(t)
+}
+
+// TestShrinkZeroChoiceCommandBranch checks that shrinking reaches the
+// shortest failing program even when a branch of the command generator
+// draws no choice (issue #27).
+func TestShrinkZeroChoiceCommandBranch(t *testing.T) {
+	seeds := 100
+	if testing.Short() {
+		seeds = 20
+	}
+	lengths := map[int]int{}
+	for seed := range uint64(seeds) {
+		c := counterexample(t, zeroChoiceBranchProperty, Seed(seed+1))
+		p := drawn[Program](t, c, 0)
+		lengths[p.Len()]++
+		if p.Len() != 6 {
+			t.Errorf("seed %d: shrank to %d commands, want 6:\n%v", seed+1, p.Len(), p)
+		}
+	}
+	t.Logf("lengths after shrinking: %v", lengths)
+}

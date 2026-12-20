@@ -93,6 +93,7 @@ type span struct {
 	depth      int32
 	seq        int32 // spans begun before this one in the case
 	noshrink   bool  // the shrinker must not change the choices inside
+	keep       bool  // keep even when the span holds a single choice
 }
 
 // drawRecord is one value the property drew, kept for the report: every
@@ -312,8 +313,9 @@ func (t *T) endSpan() {
 		t.realign = nil
 	}
 	// A leaf span over one choice carries no information the choice does
-	// not, so drop it to keep the record small.
-	if i == len(t.spans)-1 && t.spans[i].end-t.spans[i].start <= 1 && !t.spans[i].noshrink {
+	// not, so drop it to keep the record small, unless the caller marked it
+	// as a structural element (such as a command whose generator drew no choice).
+	if i == len(t.spans)-1 && t.spans[i].end-t.spans[i].start <= 1 && !t.spans[i].noshrink && !t.spans[i].keep {
 		t.spans = t.spans[:i]
 	}
 }
