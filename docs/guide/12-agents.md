@@ -21,8 +21,11 @@ An oracle decides whether the observed result is correct. Start with an inexpens
 | Round trip | Generate a value with `ForAll` or `Draw`, encode it, decode it, and compare with `Fatalf`. Account for documented normalization. See [generators](01-generators.md) and [formats](10-formats.md). |
 | Reference model | Keep a small model of expected state and compare operations through [Commands and postconditions](05-stateful.md). Reset the system for each case. |
 | Invariants after every step | Check conservation, ordering or ownership in each command's `Post`. Remember that `Post` sees the model before `Next`. |
+| Allowed set | When the contract allows several outcomes, derive the set from those clauses and use `slices.ContainsFunc` to check membership. For two independent notifications, accept either order, but reject a missing or duplicate notification. Do not use the order the implementation happens to produce today as the oracle. |
 | Metamorphic check | Draw one input, transform it, and compare the related results in one property. For example, a documented order-independent operation should survive a permutation. |
 | Differential check | Send the same drawn input to two independent implementations and compare results with `Fatalf`. First establish that their contracts agree on that input domain. |
+
+`RunParallel` uses the same idea for interleavings: it accepts a run if at least one interleaving satisfies the postconditions. See [parallel commands](06-parallel.md). A planted change that only switches to another allowed outcome should still pass. For the inspiration for this pattern, see [TanStack Oracles](https://github.com/TanStack/oracles/blob/442421d/packages/oracles/docs/model-styles.md).
 
 For a possible hang, set `go test -timeout`. The [Deadline combinator](04-properties.md#combining-properties) checks elapsed time only after the call returns. A difference between two implementations is evidence to investigate, not proof that either particular implementation is wrong.
 

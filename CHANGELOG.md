@@ -5,6 +5,13 @@ The notable changes of pbt are recorded here. The format follows
 [Semantic Versioning](https://semver.org/) with a major version of 0, so a
 minor version may change the API.
 
+## Unreleased
+
+### Added
+
+- Chapter 12 now shows how to use an allowed set as an oracle when the
+  contract permits several outcomes (#29).
+
 ## 0.8.4 - 2026-12-19
 
 ### Fixed
