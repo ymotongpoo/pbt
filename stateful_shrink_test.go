@@ -96,3 +96,53 @@ func TestShrinkDeletesACommandAnEarlierSampleDependsOn(t *testing.T) {
 	}
 	t.Logf("lengths after shrinking: %v", lengths)
 }
+
+// An empty queue can only issue a ticket, so its command generator draws
+// no choice. The shrinker must still be able to delete an issue/close
+// pair that leaves the queue empty (issue #27).
+func TestShrinkDeletesCommandsThatDrawNoChoice(t *testing.T) {
+	const capacity = 5
+	prop := func(t *T) {
+		var open []Var
+		issue := Just(Command{
+			Name: "issue",
+			Run:  func(Env) any { return true }, // bug: accepts even when full
+			Next: func(v Var) {
+				if len(open) < capacity {
+					open = append(open, v)
+				}
+			},
+			Post: func(_ Env, got any) error {
+				if got != (len(open) < capacity) {
+					return fmt.Errorf("issue with %d open tickets returned %v", len(open), got)
+				}
+				return nil
+			},
+		})
+		commands := func() CommandGen {
+			if len(open) == 0 {
+				return issue
+			}
+			closeTicket := Map(SampledFrom(open), func(v Var) Command {
+				return Command{
+					Name: "close", Args: []any{v},
+					Pre:  func() bool { return slices.Contains(open, v) },
+					Next: func(Var) { open = slices.DeleteFunc(open, func(o Var) bool { return o == v }) },
+				}
+			})
+			return Frequency(W(3, issue), W(2, closeTicket))
+		}
+		Commands(func() { open = nil }, commands).Draw(t, "cmds").RunSequential(t)
+	}
+	seeds := uint64(100)
+	if testing.Short() {
+		seeds = 10
+	}
+	for seed := uint64(1); seed <= seeds; seed++ {
+		c := counterexample(t, prop, Seed(seed))
+		p := drawn[Program](t, c, 0)
+		if p.Len() != capacity+1 || slices.ContainsFunc(p.Steps(), func(s Step) bool { return s.Command.Name != "issue" }) {
+			t.Errorf("seed %d: want %d issue commands, got:\n%v", seed, capacity+1, p)
+		}
+	}
+}

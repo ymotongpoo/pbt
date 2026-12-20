@@ -5,6 +5,16 @@ The notable changes of pbt are recorded here. The format follows
 [Semantic Versioning](https://semver.org/) with a major version of 0, so a
 minor version may change the API.
 
+## Unreleased
+
+### Fixed
+
+- Shrinking a stateful program could leave extra commands when the
+  generator returned a command directly with `Just`. The shrinker now
+  keeps the boundary of each command in a variable-length sequence, so
+  it can delete related commands together even when one of them draws
+  no choices (#27).
+
 ## 0.8.4 - 2026-12-19
 
 ### Fixed
