@@ -84,8 +84,8 @@ type spanReplay struct {
 
 // span records which choices one generator consumed. Spans nest like the
 // generators that produced them and are the unit the shrinker deletes,
-// reorders and replaces. A draw that consumed a single choice and nothing
-// else leaves no span: the choice itself is the unit.
+// reorders and replaces. Most draws that consume a single choice and
+// nothing else leave no span: the choice itself is the unit.
 type span struct {
 	label      string
 	start, end int32
@@ -303,6 +303,10 @@ func (t *T) beginSpan(label string) {
 }
 
 func (t *T) endSpan() {
+	t.finishSpan(false)
+}
+
+func (t *T) finishSpan(keepLeaf bool) {
 	n := len(t.open)
 	i := t.open[n-1]
 	t.open = t.open[:n-1]
@@ -311,9 +315,8 @@ func (t *T) endSpan() {
 		t.prefix = append(append([]uint64(nil), t.choices...), t.realign.tail...)
 		t.realign = nil
 	}
-	// A leaf span over one choice carries no information the choice does
-	// not, so drop it to keep the record small.
-	if i == len(t.spans)-1 && t.spans[i].end-t.spans[i].start <= 1 && !t.spans[i].noshrink {
+	// Drop small leaf spans unless the shrinker needs their boundaries.
+	if !keepLeaf && i == len(t.spans)-1 && t.spans[i].end-t.spans[i].start <= 1 && !t.spans[i].noshrink {
 		t.spans = t.spans[:i]
 	}
 }

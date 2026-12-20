@@ -307,7 +307,10 @@ func drawSteps(t *T, gen func() CommandGen, firstID, minLen, maxLen int) []Step 
 			return steps
 		}
 		cmd, ok := drawCommand(t, gen())
-		t.endSpan()
+		// A command such as Just(cmd) consumes only the decision to
+		// continue. Keep its span so the shrinker can delete it together
+		// with its neighbours when the sequence can shrink (issue #27).
+		t.finishSpan(ok && minLen != maxLen)
 		if !ok {
 			if len(steps) >= minLen {
 				return steps
