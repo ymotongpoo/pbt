@@ -5,6 +5,15 @@ The notable changes of pbt are recorded here. The format follows
 [Semantic Versioning](https://semver.org/) with a major version of 0, so a
 minor version may change the API.
 
+## Unreleased
+
+### Added
+
+- Chapter 12 of the guide lists eight laws to consider when choosing
+  properties at system boundaries. The examples show how to check cleanup
+  after a failed open, compare a fake with a real file system, and count
+  fetches even when a batch lookup returns the right values (#28).
+
 ## 0.8.5 - 2026-12-21
 
 ### Fixed

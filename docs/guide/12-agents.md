@@ -1,5 +1,5 @@
 # Testing a project with an agent
-<!-- summary: A workflow for coding agents: derive properties from the project's contract, choose oracles and generators, inspect distributions, check that properties catch planted bugs, run longer searches, replay and triage failures, report bugs with evidence, and review changes that still pass. -->
+<!-- summary: A workflow for coding agents: derive properties from the project's contract, choose an oracle, consider eight laws at boundaries, build generators, inspect distributions, catch planted bugs, run longer searches, replay and triage failures, report bugs with evidence, and review changes that still pass. -->
 
 Start with a small set of properties whose failures would matter to the project. Keep each property, its source of expected behaviour, and its results together. A useful result is a reproducible disagreement with the project's contract, supported by a test that preserves the evidence.
 
@@ -25,6 +25,72 @@ An oracle decides whether the observed result is correct. Start with an inexpens
 | Differential check | Send the same drawn input to two independent implementations and compare results with `Fatalf`. First establish that their contracts agree on that input domain. |
 
 For a possible hang, set `go test -timeout`. The [Deadline combinator](04-properties.md#combining-properties) checks elapsed time only after the call returns. A difference between two implementations is evidence to investigate, not proof that either particular implementation is wrong.
+
+## Consider laws at boundaries
+
+Start with a boundary that the code crosses, such as a call to a storage service. Which results must agree across that boundary? Which effects can the caller observe if the call fails?
+
+The questions below draw on [TanStack Oracles](https://github.com/TanStack/oracles/blob/442421d/packages/oracles/docs/guide.md#reusable-boundary-laws). Use them to find properties that the contract supports. If a law does not apply, record why. For example, a queue may promise to return the oldest item without limiting the number of reads.
+
+| Law | Question about the contract | How to test it in Go |
+| --- | --- | --- |
+| Representation symmetry | Do equivalent spellings give the same result or the same documented error? | Use `Map` to build both forms from one value. Compare the results. See [numbers with and without spaces](https://github.com/ymotongpoo/pbt/blob/v0.8.5/examples/discovery/ch04/book_test.go#L14-L53). |
+| Name invariance | Does the contract give a key any meaning beyond its identity? | If the caller can rename it, use `SampledFrom` to pick an unused key. Replace every occurrence and compare the results after accounting for the rename. |
+| Local and remote agreement | Does the receiver recover the meaning of the value that the sender supplied? | Generate the sender's type with `Make` or `pbtgen`. Use the actual encoder and the receiver's decoder. Allow for [documented normalization](https://github.com/ymotongpoo/pbt/blob/v0.8.5/examples/discovery/ch06/ch06_test.go#L157-L180). |
+| [Partial-construction cleanup](#clean-up-after-a-failed-open) | Which error must the caller see if setup fails? Who releases each resource? | Draw the failing step with `IntRange`. Make releases fail too. Check the original error and count releases per resource. |
+| Transitions at a blocking point | What must a call return if the caller cancels it while it waits? | Hold the call with a channel. Draw an event such as cancellation or expiry. Apply it, release the call and check the result. Use `testing/synctest` for timeouts. `ParallelCommands` alone can miss [the order between branches](https://github.com/ymotongpoo/pbt/blob/v0.8.5/examples/discovery/ch16/ch16_test.go#L533-L577). |
+| [Real-provider conformance](#compare-a-fake-with-a-real-file-system) | Does the fake agree with the dependency on the operations that the test uses? | Draw one program with `Commands`. Run it on each system from the same initial state. Compare what the caller sees. |
+| Minimal ambiguity | Can the classifier distinguish the smallest valid inputs for each branch? | Use `OneOf` with one generator per branch. Omit redundant hints. [Call `Cover` for every branch on every case and enable `CheckCoverage`](https://github.com/ymotongpoo/pbt/blob/v0.8.5/examples/discovery/ch18/ch18_test.go#L150-L164). |
+| [Value and work](#count-fetches-as-well-as-checking-values) | Does the contract limit the work needed to return the result? | Check the value and count operations in a fake. `Deadline` measures elapsed time. |
+
+For example, a lookup may accept either an ID or a name. If `"0"` is a valid name, try `{"name":"0"}` and `{"id":"0"}`. A separate `kind` field could hide a bug that treats every numeric string as an ID.
+
+The three properties below take the code under test as an argument. The complete tests in `docs/guide/snippets/laws_test.go` also run each property against a planted bug. The report excerpts use `Seed(1)`.
+
+### Clean up after a failed open
+
+`openFiles` opens four files in order. If an open fails, it must close each of the earlier files exactly once. The caller must receive the open error even if a close fails. The fake makes every close fail so that the test exercises both obligations together.
+
+<!-- snippet: laws_test.go#partial-cleanup -->
+
+In `TestPartialCleanupReport`, the cleanup loop stops at the first close error. When the third open fails, the loop leaves the second file open.
+
+```text
+[pbt] fail at (IntRange(0, 3)) = 2
+[pbt] error: opened [1 1 0 0], closed [1 0 0 0], want [1 1 0 0]
+```
+
+### Compare a fake with a real file system
+
+The test needs only two operations on files named `a` and `b`. A write replaces the contents. A read distinguishes an empty file from a missing file. The commands in `fileHarness` use its current store and record each read in `h.reads`.
+
+Draw the program once. Switch stores and reset the observations before the second run. Each case starts with a fresh directory and a fresh fake, including during shrinking.
+
+<!-- snippet: laws_test.go#provider -->
+
+In `TestFileAgreementReport`, the fake appends to an existing file. Writing an empty string leaves the old contents in the fake.
+
+```text
+[pbt] ops (Commands) = Program{
+[pbt]     var1 = write("b", "x")
+[pbt]     var2 = write("b", "")
+[pbt]     var3 = read("b")
+[pbt]   }
+[pbt] error: disk [""], fake ["x"]
+```
+
+### Count fetches as well as checking values
+
+`lookupBatch` must return one value per key in input order, including repeats. It also promises at most one fetch per distinct key in a batch. Draw keys from a small range to get repeats.
+
+<!-- snippet: laws_test.go#value-work -->
+
+In `TestBatchLookupReport`, the implementation fetches the value again each time a key repeats. The value check passes.
+
+```text
+[pbt] keys (SliceOfN(IntRange(0, 3), 0, 12)) = []int{0, 0}
+[pbt] error: fetch(0) ran 2 times, want at most 1 for result [17 17]
+```
 
 ## Build inputs that exercise the contract
 
