@@ -56,6 +56,8 @@ For requirements below 100%, the decision is statistical, since a run of 100 cas
 
 The run stopped after 125 cases, once the interval excluded 30%. The observed share also says something about `IntRange`: 0 is a boundary value, so it occurs far more often than one case in a thousand. Statistics are how you find that out, and `Frequency` or `SampledFrom` are how you change it when a uniform spread is what the property needs.
 
+A coverage requirement checks how often a state occurs. If every program must reach that state, [start with fixed commands](05-stateful.md#reaching-a-state-with-fixed-commands). Use `Cover` with 100% and `CheckCoverage` to catch programs that stop too soon.
+
 ## Health checks
 
 Statistics answer the questions you ask. Health checks answer the ones you might not think of: whether the run spends its cases well. `Check` watches every run and warns about wasted input, expensive generation and saved cases that no longer test their input. An optional check also detects repeated choices.

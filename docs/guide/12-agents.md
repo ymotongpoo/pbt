@@ -109,6 +109,8 @@ Use the [format package](10-formats.md) for standard text inputs. Check whether 
 
 Generate [command sequences](05-stateful.md) for stateful code. Independent calls rarely reach states such as expired leases or a closed queue with pending work. Change the model only in `init` and `Next`; let the generator and checks read it. Reset external state, clocks and resources for every execution, including shrinking and diagnostic replays.
 
+If a property needs a particular state in every case, [start each program with fixed commands](05-stateful.md#reaching-a-state-with-fixed-commands). Set the minimum `Length` to cover those commands, then generate the remaining operations. Keep a separate property that explores how the system reaches that state.
+
 Measure the distribution with [Classify, Cover and CheckCoverage](02-distribution.md). Label important operations and boundary cases. Require a minimum share when missing that class would invalidate the experiment. Inspect health warnings before increasing the number of checks. Enable `WarnHealth(HealthDuplicate)` when repeated choices would waste a large search.
 
 ## Check that the property can fail

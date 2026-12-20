@@ -1,7 +1,7 @@
 # Stateful testing
-<!-- summary: Commands as closures over a model and a system kept in the test's variables, Vars for results that do not exist yet, Commands and RunSequential, reading a stateful failure, locating an earlier cause with Causality, and writing good models. -->
+<!-- summary: Commands as closures over a model and a system, Vars for future results, Commands and RunSequential, reading failures, reaching a state with fixed commands, finding causes with Causality, and writing good models. -->
 
-Many bugs only show up after a sequence of operations: a cache that returns a stale value after an eviction, a queue that miscounts after a close. A stateful test describes the operations as commands, keeps a model of what the system should contain, generates sequences of commands against the model, runs them against the real system and checks every result. When a sequence fails, pbt shrinks it to the shortest one that still fails.
+Many bugs only show up after a sequence of operations: a cache that returns a stale value after an eviction, a queue that miscounts after a close. A stateful test describes the operations as commands, keeps a model of what the system should contain, generates sequences of commands against the model, runs them against the real system and checks every result. When a sequence fails, pbt tries to shorten it while preserving the failure.
 
 ## The system under test
 
@@ -74,6 +74,52 @@ The JSON report carries the same failure as structured data. This is the `failur
 The first failing sequence had several issues and closes. The shrinker removed commands one by one, regenerating the following commands from the new model state and checking their preconditions, until three remained: the shortest program that shows the leak. The failure is keyed by the check and the command, "postcondition of open", so shrinking does not trade it for a different failure.
 
 A command that picks an earlier result with `SampledFrom(model)` draws an index into the model. Deleting an earlier command shifts the model, and the same index then picks another result. When removing commands one by one gets stuck, the shrinker deletes a command and moves such an index by one in the same step, and deletes a command that adds to the model together with a later one that removes it again.
+
+## Reaching a state with fixed commands
+
+Suppose the queue can hold five open tickets. Closing a ticket on a full queue should make room for another one. To explore what happens after the queue fills, start every program with five `issue` commands. Then let the generator choose the next operations.
+
+Keep the general property too. It can close tickets before the queue fills, a path that the fixed commands exclude. Use [`Cover` with a minimum share and `CheckCoverage`](02-distribution.md#checking-coverage) when the general property should reach a state often enough. This distinction comes from [TanStack Oracles, ORC-015](https://github.com/TanStack/oracles/blob/442421d/packages/oracles/docs/oracle-checklist.md#orc-015-declared-reach).
+
+This wrapper returns zero when the queue has no room for another ticket.
+
+<!-- snippet: full_queue_test.go#limited-queue -->
+
+The model records whether the queue has **ever** been full. Only `init` and `Next` change `filled`. Until it becomes true, `commands` always returns `issue`. It stays true after a close, so `Frequency` can choose another close or an issue while any tickets remain open. The `close` command captures the oldest ticket's `Var` from `open[0]` and resolves it in `Run`.
+
+<!-- snippet: full_queue_test.go#full-queue -->
+
+After `Draw`, `filled` says whether the model reached capacity during generation. `Cover` records that result for every case. With `CheckCoverage()`, a single passing case that misses the state fails the run. The postconditions check the real queue as the program runs.
+
+**Set the minimum length to at least the number of fixed commands.** At small sizes a program can end before the fifth `issue`. With `Seed(1)`, `TestFullQueueWithoutLength` omits `Length` and gets this report.
+
+```text
+[pbt] insufficient coverage:
+[pbt]   full: 76.0% of 100 cases, required 100.0%
+```
+
+With `Length(capacity, 30)`, all 100 programs reach capacity. Some can stop there. Use `Length(capacity+1, 30)` if every program must also try at least one more operation.
+
+`TestFullQueueReport` runs the property against `leakyQueue` with `Seed(1)`. Here are the program and the error from the report, with the history omitted.
+
+```text
+[pbt] property failed after 4 passed checks and 88 shrink steps (size 5)
+[pbt] cmds (Commands) = Program{
+[pbt]     var1 = issue()
+[pbt]     var2 = issue()
+[pbt]     var3 = issue()
+[pbt]     var4 = issue()
+[pbt]     var5 = issue()
+[pbt]     var6 = close(var1)
+[pbt]   }
+[pbt] error: step 6: postcondition of close(var1) failed: 5 open tickets, want 4
+```
+
+One `issue` and one `close` suffice to expose this leak. The shrinker regenerates each candidate with the same generator and length bounds. Every candidate therefore starts with all five `issue` commands, even when the failure needs only one.
+
+With [`ParallelCommands`](06-parallel.md), `Length` bounds the sequential prefix. With `Length(5, 30)`, a `close` can run before the branches start. Use `Length(5, 5)` to start the branches with a full queue.
+
+The example above assumes sequential execution. For a parallel test, use a queue that supports concurrent calls and check the results that `Run` records. The branches finish before pbt checks their postconditions, so `q.Open()` in `Post` would give the final count.
 
 ## Finding the step that caused a failure
 

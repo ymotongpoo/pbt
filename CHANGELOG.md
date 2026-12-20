@@ -16,6 +16,10 @@ minor version may change the API.
 - Chapter 12 of the guide shows how to test a contract that allows
   several outcomes. The example accepts either order of two notifications
   and catches a duplicate delivery (#29).
+- Chapter 5 of the guide shows how to fill a ticket queue with fixed
+  commands and generate the operations that follow. It explains how
+  `Length` affects coverage and why the fixed commands remain after
+  shrinking (#30).
 
 ## 0.8.5 - 2026-12-21
 
