@@ -15,6 +15,36 @@ import (
 	"go.ymotongpoo.com/pbt"
 )
 
+// snippet: allowed-set
+func notificationProperty(notify func(int, int) []int) pbt.Property {
+	id := pbt.IntRange(1, 100)
+	pair := pbt.SliceOfNDistinct(id, 2, 2, func(n int) int { return n })
+	return func(t *pbt.T) {
+		ids := pair.Draw(t, "recipients")
+		a, b := ids[0], ids[1]
+		allowed := [][]int{{a, b}, {b, a}}
+		got := notify(a, b)
+		if !slices.ContainsFunc(allowed, func(order []int) bool {
+			return slices.Equal(got, order)
+		}) {
+			t.Fatalf("notified %v, want one of %v", got, allowed)
+		}
+	}
+}
+
+// snippet: end
+
+func TestNotificationOrders(t *testing.T) {
+	pbt.Check(t, notificationProperty(func(a, b int) []int { return []int{a, b} }))
+	pbt.Check(t, notificationProperty(func(a, b int) []int { return []int{b, a} }))
+}
+
+func TestNotificationPropertyCatchesDuplicate(t *testing.T) {
+	twice := func(a, b int) []int { return []int{a, a} }
+	report := failureReport(t, t.Name(), notificationProperty(twice), pbt.Seed(1), pbt.NoReplay())
+	mustContain(t, report, "[pbt] error: notified ", ", want one of ")
+}
+
 // snippet: check-mutant
 type mutantRecorder struct {
 	name string
