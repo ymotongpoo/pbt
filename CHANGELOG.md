@@ -13,6 +13,9 @@ minor version may change the API.
   properties at system boundaries. The examples show how to check cleanup
   after a failed open, compare a fake with a real file system, and count
   fetches even when a batch lookup returns the right values (#28).
+- Chapter 12 of the guide shows how to test a contract that allows
+  several outcomes. The example accepts either order of two notifications
+  and catches a duplicate delivery (#29).
 
 ## 0.8.5 - 2026-12-21
 

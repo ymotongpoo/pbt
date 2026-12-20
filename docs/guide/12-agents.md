@@ -19,12 +19,21 @@ An oracle decides whether the observed result is correct. Start with an inexpens
 | --- | --- |
 | No panic | Use [NoPanic](04-properties.md#panics) to generate function arguments from types, or call the function inside `Check`; a panic fails the case. |
 | Round trip | Generate a value with `ForAll` or `Draw`, encode it, decode it, and compare with `Fatalf`. Account for documented normalization. See [generators](01-generators.md) and [formats](10-formats.md). |
+| [Allowed set](#check-an-allowed-set) | Have the model return all outcomes that the contract permits for the input. Cite the clause that permits each one. Use `slices.ContainsFunc` to accept any match. [RunParallel](06-parallel.md#what-the-check-means) accepts a run if some interleaving of the branches satisfies all postconditions. |
 | Reference model | Keep a small model of expected state and compare operations through [Commands and postconditions](05-stateful.md). Reset the system for each case. |
 | Invariants after every step | Check conservation, ordering or ownership in each command's `Post`. Remember that `Post` sees the model before `Next`. |
 | Metamorphic check | Draw one input, transform it, and compare the related results in one property. For example, a documented order-independent operation should survive a permutation. |
 | Differential check | Send the same drawn input to two independent implementations and compare results with `Fatalf`. First establish that their contracts agree on that input domain. |
 
 For a possible hang, set `go test -timeout`. The [Deadline combinator](04-properties.md#combining-properties) checks elapsed time only after the call returns. A difference between two implementations is evidence to investigate, not proof that either particular implementation is wrong.
+
+### Check an allowed set
+
+When the contract allows several outcomes, never require just the one that the current implementation produces. Suppose `notify(a, b)` must notify two distinct recipients exactly once each, in either order. It returns the recipient IDs in delivery order.
+
+The clause “in either order” permits both `[a, b]` and `[b, a]`. This sequential test follows the [TanStack Oracles example](https://github.com/TanStack/oracles/blob/442421d/packages/oracles/docs/model-styles.md#6-an-allowed-set-of-outcomes). It compares the whole delivery log with each candidate to catch missing or extra notifications.
+
+<!-- snippet: agents_test.go#allowed-set -->
 
 ## Consider laws at boundaries
 
@@ -105,6 +114,8 @@ Measure the distribution with [Classify, Cover and CheckCoverage](02-distributio
 ## Check that the property can fail
 
 Before trusting a pass, plant a bug and confirm that the property fails for the expected reason. Pass the implementation as a parameter, as [`queueProperty(newQueue)`](05-stateful.md#reading-a-failure) does. Keep the bug in test code. The leaky queue is a mutant that wraps the real queue and changes only how it closes a ticket. Try at least one mutant per oracle. A passing property is weak evidence until you show that its oracle can catch a bug.
+
+For the [notification property](#check-an-allowed-set), a mutant that reverses the delivery order must pass. A mutant that notifies `a` twice and skips `b` must fail.
 
 Keep the check in the suite with a recorder that implements `pbt.TB`. Run the mutant through it and assert that it captured the expected failure. `NoSave` keeps the planted failure out of `testdata/pbt`.
 
