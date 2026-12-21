@@ -116,8 +116,12 @@ func TestCheckFailsOutputFlags(t *testing.T) {
 		!strings.Contains(got[0].Report, "causality (2 continuations") || !strings.Contains(healthOutput(tb), "coverage-guided:") {
 		t.Fatalf("failures = %v, output = %s", got, healthOutput(tb))
 	}
+	if !slices.Contains(tb.logs, "[pbt] failed as expected after 0 passed checks (seed 0x1)") {
+		t.Fatal(tb.logs)
+	}
 	reports := readReports(t, *flagJSON)
-	if len(reports) != 1 || reports[0].Seed != "0x1" || reports[0].Status != "failed" || len(reports[0].Failures) != 1 {
+	if len(reports) != 1 || reports[0].Expect != "failure" || reports[0].Seed != "0x1" ||
+		reports[0].Status != "failed" || len(reports[0].Failures) != 1 {
 		t.Fatal(reports)
 	}
 	if cases, infos := readObservations(t, *flagObserve, tb.name); len(cases) == 0 || len(infos) != 1 {
