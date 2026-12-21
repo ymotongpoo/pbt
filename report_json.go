@@ -183,6 +183,7 @@ type jsonReport struct {
 	Test        string          `json:"test"`
 	Seed        string          `json:"seed"`
 	Kind        string          `json:"kind"`
+	Expect      string          `json:"expect,omitempty"`
 	Status      string          `json:"status"`
 	Errors      []string        `json:"errors"`
 	Passed      int             `json:"checks_passed"`
@@ -227,6 +228,9 @@ func (r *runner) startOutput() {
 		Schema: reportSchema, Test: r.tb.Name(), Seed: fmt.Sprintf("0x%x", r.cfg.seed), Kind: kind, Status: "passed",
 		Errors: []string{}, Failures: []jsonCase{}, SavedCases: []jsonSavedCase{}, Health: []jsonHealth{}, Objectives: []jsonObjective{},
 	}}
+	if r.cfg.captureCase != nil {
+		r.output.report.Expect = "failure"
+	}
 	r.tb = &outputTB{TB: r.tb, output: r.output}
 	if r.cfg.observe != "" {
 		r.startObservations()

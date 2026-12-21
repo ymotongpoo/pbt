@@ -339,6 +339,7 @@ func Check(tb TB, prop Property, opts ...Option) {
 	}
 	trailer = append(trailer, "reproduce: "+r.reproduceCommand(""))
 	r.report(minimal, fmt.Sprintf("property failed after %d passed checks and %d shrink steps", passed, steps), trailer)
+	r.logExpectedFailures(passed, 1)
 }
 
 // MakeCheck turns a property into a test function.

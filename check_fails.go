@@ -102,3 +102,16 @@ func CheckFails(tb TB, prop Property, opts ...Option) []Failure {
 	Check(tb, prop, options...)
 	return failures
 }
+
+// Log once after reporting all counterexamples, including any found during shrinking.
+func (r *runner) logExpectedFailures(passed, count int) {
+	if r.cfg.captureCase == nil || !r.cfg.verbose || count == 0 {
+		return
+	}
+	r.tb.Helper()
+	if count == 1 {
+		r.tb.Logf("[pbt] failed as expected after %d passed checks (seed 0x%x)", passed, r.cfg.seed)
+	} else {
+		r.tb.Logf("[pbt] failed as expected with %d failures after %d passed checks (seed 0x%x)", count, passed, r.cfg.seed)
+	}
+}
