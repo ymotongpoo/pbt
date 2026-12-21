@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"go.ymotongpoo.com/pbt"
-	"go.ymotongpoo.com/pbt/examples/internal/expect"
 	"go.ymotongpoo.com/pbt/fsm"
 )
 
@@ -158,12 +157,20 @@ func (h *harness) naiveTransitions(state string) []fsm.Transition {
 }
 
 func TestNaiveModelIsCaught(t *testing.T) {
-	report := expect.Failure(t, func(t *pbt.T) {
+	failures := pbt.CheckFails(t, func(t *pbt.T) {
 		h := &harness{breaker: New(opts)}
 		prog := fsm.Commands("ok", h.reset, h.naiveTransitions).Draw(t, "cmds")
 		prog.RunSequential(t)
 	}, pbt.Seed(1), pbt.Checks(500))
-	if !strings.Contains(report, "success()") || !strings.Contains(report, "want circuit breaker tripped") {
-		t.Errorf("expected the drift after a success call to show as a missing trip:\n%s", report)
+	if len(failures) != 1 {
+		t.Fatalf("got %d failures, want 1", len(failures))
+	}
+	f := failures[0]
+	t.Logf("counterexample:\n%s", f.Report)
+	if f.Kind != pbt.FailurePostcondition {
+		t.Errorf("kind = %v, want %v", f.Kind, pbt.FailurePostcondition)
+	}
+	if !strings.Contains(f.Report, "success()") || !strings.Contains(f.Report, "want circuit breaker tripped") {
+		t.Errorf("expected the drift after a success call to show as a missing trip:\n%s", f.Report)
 	}
 }

@@ -12,7 +12,6 @@ import (
 
 	"go.ymotongpoo.com/pbt"
 	"go.ymotongpoo.com/pbt/examples/internal/clock"
-	"go.ymotongpoo.com/pbt/examples/internal/expect"
 )
 
 const (
@@ -134,11 +133,19 @@ func TestLimiter(t *testing.T) {
 // it should not, and the counterexample is a request, half a window, and
 // the sweep.
 func TestEagerSweepIsCaught(t *testing.T) {
-	report := expect.Failure(t, func(t *pbt.T) {
+	failures := pbt.CheckFails(t, func(t *pbt.T) {
 		newHarness(Options{EagerSweep: true}).program().Draw(t, "cmds").RunSequential(t)
 	}, pbt.Seed(1))
-	program := report[strings.Index(report, "Program{"):strings.Index(report, "}")]
-	if strings.Count(program, "\n") > 4 || !strings.Contains(report, "sweep() forgot 1 clients, want 0") {
-		t.Errorf("expected one allow, one advance and the sweep:\n%s", report)
+	if len(failures) != 1 {
+		t.Fatalf("got %d failures, want 1", len(failures))
+	}
+	f := failures[0]
+	t.Logf("counterexample:\n%s", f.Report)
+	if f.Kind != pbt.FailurePostcondition {
+		t.Errorf("kind = %v, want %v", f.Kind, pbt.FailurePostcondition)
+	}
+	program := f.Report[strings.Index(f.Report, "Program{"):strings.Index(f.Report, "}")]
+	if strings.Count(program, "\n") > 4 || !strings.Contains(f.Report, "sweep() forgot 1 clients, want 0") {
+		t.Errorf("expected one allow, one advance and the sweep:\n%s", f.Report)
 	}
 }

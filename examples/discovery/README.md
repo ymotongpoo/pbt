@@ -62,6 +62,12 @@ To read the report of one planted bug, run it directly:
 PBT_MUTANTS=1 go test -run '^TestRuneExactEmptyMutant$' ./discovery/ch02
 ```
 
+A `...Mutant` test is expected to fail as a test, and `run_mutants.sh`
+accepts any failure. Some of these tests show a failure of the run without
+a counterexample, for example `TestAssumeWideGivesUpMutant` (a give-up) and
+`TestCover100MissMutant` (a coverage shortfall). `pbt.CheckFails` would
+reject those runs, so these tests stay with `pbt.Check`.
+
 A few tests depend on scheduling or measure detection rates over many
 runs. They skip themselves unless `PBT_FLAKY=1` or `PBT_MEASURE=1` is set.
 The race-only mutant of chapter 16 is built with `-race`.

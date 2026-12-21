@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"go.ymotongpoo.com/pbt"
-	"go.ymotongpoo.com/pbt/examples/internal/expect"
 )
 
 // Section 8.1: a date-time string whose parts shrink toward values a human
@@ -82,14 +81,22 @@ func TestDatetimeShrinksToTheEpoch(t *testing.T) {
 
 // A property that only fails in July shrinks to the first of July 1970.
 func TestFailingInJulyShrinksToJuly1970(t *testing.T) {
-	report := expect.Failure(t, func(t *pbt.T) {
+	failures := pbt.CheckFails(t, func(t *pbt.T) {
 		dt := datetimeGen.Draw(t, "dt")
 		if dt.date.m == 7 {
 			t.Fatalf("%s", toStr(dt))
 		}
 	}, pbt.Seed(1))
-	if !strings.Contains(report, "1970-07-01T00:00:00+00:00") {
-		t.Errorf("expected 1970-07-01T00:00:00+00:00:\n%s", report)
+	if len(failures) != 1 {
+		t.Fatalf("got %d failures, want 1", len(failures))
+	}
+	f := failures[0]
+	t.Logf("counterexample:\n%s", f.Report)
+	if f.Kind != pbt.FailureAssertion {
+		t.Errorf("kind = %v, want %v", f.Kind, pbt.FailureAssertion)
+	}
+	if !strings.Contains(f.Report, "1970-07-01T00:00:00+00:00") {
+		t.Errorf("expected 1970-07-01T00:00:00+00:00:\n%s", f.Report)
 	}
 }
 
@@ -155,13 +162,21 @@ func TestTreeShrinking(t *testing.T) {
 func TestConcatenationShrinksToAPart(t *testing.T) {
 	part := pbt.SliceOf(pbt.Int())
 	concat := pbt.LetShrink([]pbt.Gen[[]int]{part, part, part}, func(ps [][]int) []int { return slices.Concat(ps...) })
-	report := expect.Failure(t, func(t *pbt.T) {
+	failures := pbt.CheckFails(t, func(t *pbt.T) {
 		if xs := concat.Draw(t, "xs"); len(xs) >= 2 {
 			t.Fatalf("len %d", len(xs))
 		}
 	}, pbt.Seed(1))
-	if !strings.Contains(report, "= []int{0, 0}") {
-		t.Errorf("expected [0 0]:\n%s", report)
+	if len(failures) != 1 {
+		t.Fatalf("got %d failures, want 1", len(failures))
+	}
+	f := failures[0]
+	t.Logf("counterexample:\n%s", f.Report)
+	if f.Kind != pbt.FailureAssertion {
+		t.Errorf("kind = %v, want %v", f.Kind, pbt.FailureAssertion)
+	}
+	if !strings.Contains(f.Report, "= []int{0, 0}") {
+		t.Errorf("expected [0 0]:\n%s", f.Report)
 	}
 }
 
@@ -194,7 +209,7 @@ var meal = pbt.LetShrink(
 )
 
 func TestMealShrinksToOneDairyItem(t *testing.T) {
-	report := expect.Failure(t, func(t *pbt.T) {
+	failures := pbt.CheckFails(t, func(t *pbt.T) {
 		food := meal.Draw(t, "food")
 		for _, item := range food {
 			if isDairy(item) {
@@ -202,11 +217,19 @@ func TestMealShrinksToOneDairyItem(t *testing.T) {
 			}
 		}
 	}, pbt.Seed(1))
+	if len(failures) != 1 {
+		t.Fatalf("got %d failures, want 1", len(failures))
+	}
+	f := failures[0]
+	t.Logf("counterexample:\n%s", f.Report)
+	if f.Kind != pbt.FailureAssertion {
+		t.Errorf("kind = %v, want %v", f.Kind, pbt.FailureAssertion)
+	}
 	single := false
 	for _, item := range []string{"cheesesticks", "milk", "lasagna", "icecream"} {
-		single = single || strings.Contains(report, fmt.Sprintf("= []string{%q}", item))
+		single = single || strings.Contains(f.Report, fmt.Sprintf("= []string{%q}", item))
 	}
 	if !single {
-		t.Errorf("expected a single dairy course:\n%s", report)
+		t.Errorf("expected a single dairy course:\n%s", f.Report)
 	}
 }

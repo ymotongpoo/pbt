@@ -3,9 +3,9 @@
 Each package ports the examples and exercises of one chapter of
 *PropEr Testing* by Fred Hebert (the edition at
 [propertesting.com](https://propertesting.com/)) to `go.ymotongpoo.com/pbt`.
-Tests that demonstrate how pbt catches a planted bug run the property against
-a recording test handle (`internal/expect`) and assert on the report, so the
-suite stays green.
+Tests that demonstrate how pbt catches a planted bug run the property with
+`pbt.CheckFails` and assert on the kind and the report of the failure that it
+returns, so the suite stays green.
 
 | Chapter | Package | Contents |
 | --- | --- | --- |

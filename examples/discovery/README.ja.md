@@ -55,6 +55,11 @@ go test -race ./discovery/...
 PBT_MUTANTS=1 go test -run '^TestRuneExactEmptyMutant$' ./discovery/ch02
 ```
 
+`...Mutant` という名前のテストはテストとして失敗することが期待されていて、`run_mutants.sh` はどの失敗も受け入れます。
+この中には、反例のない実行の失敗を示すテストもあります。
+たとえば `TestAssumeWideGivesUpMutant` は生成の断念を、`TestCover100MissMutant` はカバレッジの不足を示します。
+`pbt.CheckFails` はこうした実行を拒否するので、これらのテストは `pbt.Check` のままにしています。
+
 スケジュールに依存するテストや、多数回の実行で検出率を計測するテストは、`PBT_FLAKY=1` や `PBT_MEASURE=1` がなければスキップします。
 第16章の、レースディテクターでだけ失敗する変異は `-race` を付けたときにビルドされます。
 

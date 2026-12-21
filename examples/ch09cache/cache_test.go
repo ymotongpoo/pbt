@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"go.ymotongpoo.com/pbt"
-	"go.ymotongpoo.com/pbt/examples/internal/expect"
 )
 
 const cacheSize = 10
@@ -99,13 +98,21 @@ func TestSequential(t *testing.T) {
 // The chapter injects a bug by making the cache one entry too small. The
 // counterexample needs cacheSize puts of distinct keys and one find.
 func TestUndersizedCacheIsCaught(t *testing.T) {
-	report := expect.Failure(t, func(t *pbt.T) {
+	failures := pbt.CheckFails(t, func(t *pbt.T) {
 		h := &harness{cache: New(cacheSize - 1)}
 		h.program().Draw(t, "cmds").RunSequential(t)
 	}, pbt.Seed(1), pbt.Checks(500))
-	program := report[strings.Index(report, "Program{"):strings.Index(report, "}")]
+	if len(failures) != 1 {
+		t.Fatalf("got %d failures, want 1", len(failures))
+	}
+	f := failures[0]
+	t.Logf("counterexample:\n%s", f.Report)
+	if f.Kind != pbt.FailurePostcondition {
+		t.Errorf("kind = %v, want %v", f.Kind, pbt.FailurePostcondition)
+	}
+	program := f.Report[strings.Index(f.Report, "Program{"):strings.Index(f.Report, "}")]
 	if strings.Count(program, "= put(") != cacheSize || strings.Count(program, "= find(") != 1 {
-		t.Errorf("expected %d puts and one find:\n%s", cacheSize, report)
+		t.Errorf("expected %d puts and one find:\n%s", cacheSize, f.Report)
 	}
 }
 
@@ -120,7 +127,7 @@ func TestParallel(t *testing.T) {
 }
 
 func TestParallelCatchesTheRace(t *testing.T) {
-	report := expect.Failure(t, func(t *pbt.T) {
+	failures := pbt.CheckFails(t, func(t *pbt.T) {
 		h := &harness{}
 		prog := pbt.ParallelCommands(h.reset, h.commands).Draw(t, "cmds")
 		// Repeat the parallel run a few times per case, as the chapter
@@ -130,7 +137,15 @@ func TestParallelCatchesTheRace(t *testing.T) {
 			prog.RunParallel(t)
 		}
 	}, pbt.Seed(1), pbt.Checks(1000))
-	if !strings.Contains(report, "no interleaving") {
-		t.Errorf("expected a linearizability failure:\n%s", report)
+	if len(failures) != 1 {
+		t.Fatalf("got %d failures, want 1", len(failures))
+	}
+	f := failures[0]
+	t.Logf("counterexample:\n%s", f.Report)
+	if f.Kind != pbt.FailureNoInterleaving {
+		t.Errorf("kind = %v, want %v", f.Kind, pbt.FailureNoInterleaving)
+	}
+	if !strings.Contains(f.Report, "no interleaving") {
+		t.Errorf("expected a linearizability failure:\n%s", f.Report)
 	}
 }

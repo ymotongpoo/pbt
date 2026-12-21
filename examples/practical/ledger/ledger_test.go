@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"go.ymotongpoo.com/pbt"
-	"go.ymotongpoo.com/pbt/examples/internal/expect"
 )
 
 var accounts = []string{"alice", "bob", "carol"}
@@ -162,21 +161,37 @@ func TestLedgerInvariants(t *testing.T) {
 // invariant test needs the audit after it, and shrinks to exactly those
 // two commands.
 func TestSelfTransferIsCaught(t *testing.T) {
-	report := expect.Failure(t, func(t *pbt.T) {
+	failures := pbt.CheckFails(t, func(t *pbt.T) {
 		h := &harness{ledger: newLedger(Options{AllowSelfTransfer: true})}
 		h.program().Draw(t, "cmds").RunSequential(t)
 	}, pbt.Seed(1))
-	if !strings.Contains(report, "want ledger: cannot transfer to the same account") {
-		t.Errorf("expected the model to reject the self transfer:\n%s", report)
+	if len(failures) != 1 {
+		t.Fatalf("got %d failures, want 1", len(failures))
+	}
+	f := failures[0]
+	t.Logf("counterexample:\n%s", f.Report)
+	if f.Kind != pbt.FailurePostcondition {
+		t.Errorf("kind = %v, want %v", f.Kind, pbt.FailurePostcondition)
+	}
+	if !strings.Contains(f.Report, "want ledger: cannot transfer to the same account") {
+		t.Errorf("expected the model to reject the self transfer:\n%s", f.Report)
 	}
 
-	report = expect.Failure(t, func(t *pbt.T) {
+	failures = pbt.CheckFails(t, func(t *pbt.T) {
 		h := &harness{ledger: newLedger(Options{AllowSelfTransfer: true})}
 		pbt.Commands(nil, h.invariants).Draw(t, "cmds").RunSequential(t)
 	}, pbt.Seed(1))
-	program := report[strings.Index(report, "Program{"):strings.Index(report, "}")]
-	if strings.Count(program, "= transfer(") != 1 || !strings.Contains(program, "= audit()") || !strings.Contains(report, "the ledger holds") {
-		t.Errorf("expected one transfer and the audit that notices the extra money:\n%s", report)
+	if len(failures) != 1 {
+		t.Fatalf("got %d failures, want 1", len(failures))
+	}
+	f = failures[0]
+	t.Logf("counterexample:\n%s", f.Report)
+	if f.Kind != pbt.FailurePostcondition {
+		t.Errorf("kind = %v, want %v", f.Kind, pbt.FailurePostcondition)
+	}
+	program := f.Report[strings.Index(f.Report, "Program{"):strings.Index(f.Report, "}")]
+	if strings.Count(program, "= transfer(") != 1 || !strings.Contains(program, "= audit()") || !strings.Contains(f.Report, "the ledger holds") {
+		t.Errorf("expected one transfer and the audit that notices the extra money:\n%s", f.Report)
 	}
 }
 
@@ -192,7 +207,7 @@ func TestLedgerParallel(t *testing.T) {
 // check of the two-phase ledger. Both then succeed, which no sequential
 // order of the model allows, since the second must have been refused.
 func TestOverdraftRaceIsCaught(t *testing.T) {
-	report := expect.Failure(t, func(t *pbt.T) {
+	failures := pbt.CheckFails(t, func(t *pbt.T) {
 		h := &harness{}
 		prog := pbt.ParallelCommands(h.reset, h.commands, pbt.Branches(2, 3)).Draw(t, "cmds")
 		for range 5 {
@@ -200,7 +215,15 @@ func TestOverdraftRaceIsCaught(t *testing.T) {
 			prog.RunParallel(t)
 		}
 	}, pbt.Seed(1), pbt.Checks(300))
-	if !strings.Contains(report, "no interleaving") {
-		t.Errorf("expected a failure that no interleaving explains:\n%s", report)
+	if len(failures) != 1 {
+		t.Fatalf("got %d failures, want 1", len(failures))
+	}
+	f := failures[0]
+	t.Logf("counterexample:\n%s", f.Report)
+	if f.Kind != pbt.FailureNoInterleaving {
+		t.Errorf("kind = %v, want %v", f.Kind, pbt.FailureNoInterleaving)
+	}
+	if !strings.Contains(f.Report, "no interleaving") {
+		t.Errorf("expected a failure that no interleaving explains:\n%s", f.Report)
 	}
 }
