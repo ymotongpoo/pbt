@@ -1,0 +1,46 @@
+name: pr-gate
+
+# Closes a pull request from outside the project that does not follow
+# CONTRIBUTING.md: it must link an open issue that has the pr-ready label,
+# and its description must declare the AI tools that helped to write it.
+#
+# pull_request_target gives the job a token that can comment on and close
+# a pull request from a fork. The job checks out the base branch only and
+# reads the description from the event, so it never runs code from the
+# pull request. Keep it that way.
+
+on:
+  pull_request_target:
+    types: [opened, edited, reopened]
+  # A manual run reports the verdict for one pull request in the job
+  # summary. It does not comment and does not close.
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Number of the pull request to check (dry run)
+        required: true
+        type: number
+
+permissions: {}
+
+concurrency:
+  group: pr-gate-${{ github.event.pull_request.number || inputs.pr }}
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - uses: actions/github-script@v9
+        with:
+          script: |
+            const gate = require('./.github/scripts/pr-gate.cjs')
+            await gate({ github, context, core })

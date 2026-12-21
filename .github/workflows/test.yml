@@ -36,3 +36,12 @@ jobs:
           files: coverage.out
           token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: false
+
+  # The script of the pr-gate workflow, which closes pull requests that do
+  # not follow CONTRIBUTING.md.
+  pr-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: test
+        run: node --test .github/scripts/pr-gate.test.cjs
