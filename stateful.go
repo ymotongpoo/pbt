@@ -361,7 +361,7 @@ func runSteps(t *T, m model, steps []Step, env Env, mode string) []stepHistory {
 	history := make([]stepHistory, 0, len(steps))
 	// Each failure carries an identity (which check, on which command) so
 	// that shrinking keeps the failure it started from.
-	fail := func(step int, key, kind string, cause any) {
+	fail := func(step int, key string, kind FailureKind, cause any) {
 		t.Logf("history:")
 		for i, h := range history {
 			t.Logf("  %s", h.line(i+1))
@@ -374,13 +374,13 @@ func runSteps(t *T, m model, steps []Step, env Env, mode string) []stepHistory {
 		failure.command = steps[step-1].Command.String()
 		var message string
 		switch kind {
-		case "precondition":
+		case FailurePrecondition:
 			message = fmt.Sprintf("precondition of %s does not hold at execution time", failure.command)
 			failure.err = message
-		case "postcondition":
+		case FailurePostcondition:
 			failure.err = fmt.Sprintf("%v", cause)
 			message = fmt.Sprintf("postcondition of %s failed: %s", failure.command, failure.err)
-		case "panic":
+		case FailureCommandPanic:
 			failure.err = fmt.Sprintf("%v", cause)
 			message = fmt.Sprintf("%s panicked: %s", failure.command, failure.err)
 		}
@@ -390,7 +390,7 @@ func runSteps(t *T, m model, steps []Step, env Env, mode string) []stepHistory {
 		n := i + 1
 		t.Aggregate(s.Command.Name)
 		if !s.Command.pre() {
-			fail(n, "precondition of "+s.Command.Name, "precondition", nil)
+			fail(n, "precondition of "+s.Command.Name, FailurePrecondition, nil)
 		}
 		result, panicked, stack := executeCommand(s.Command, env)
 		if panicked != nil {
@@ -401,12 +401,12 @@ func runSteps(t *T, m model, steps []Step, env Env, mode string) []stepHistory {
 				t.stack = stack
 			}
 			history = append(history, panicHistory(s, panicked))
-			fail(n, panicKey(panicked, stack), "panic", panicked)
+			fail(n, panicKey(panicked, stack), FailureCommandPanic, panicked)
 		}
 		env.vals[s.Result] = result
 		history = append(history, resultHistory(s, result))
 		if err := s.Command.post(env, result); err != nil {
-			fail(n, "postcondition of "+s.Command.Name, "postcondition", err)
+			fail(n, "postcondition of "+s.Command.Name, FailurePostcondition, err)
 		}
 		s.Command.next(s.Result)
 	}
@@ -414,7 +414,8 @@ func runSteps(t *T, m model, steps []Step, env Env, mode string) []stepHistory {
 }
 
 type statefulFailure struct {
-	mode, kind   string
+	mode         string
+	kind         FailureKind
 	branch, step int
 	command, err string
 	history      []stepHistory
@@ -426,11 +427,7 @@ func (t *T) fatalStateful(key, message string, failure statefulFailure) {
 	if t.stateful == nil {
 		t.stateful = &failure
 	}
-	kind := failureStateful
-	if failure.kind == "panic" {
-		kind = failureCommandPanic
-	}
-	t.fatalAt(kind, key, message)
+	t.fatalAt(failure.kind, key, message)
 }
 
 type stepHistory struct {

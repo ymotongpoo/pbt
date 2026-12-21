@@ -328,12 +328,23 @@ func reportStateful(f *statefulFailure, limit int) *jsonStatefulFailure {
 	if f == nil {
 		return nil
 	}
+	var kind string
+	switch f.kind {
+	case FailurePrecondition:
+		kind = "precondition"
+	case FailurePostcondition:
+		kind = "postcondition"
+	case FailureCommandPanic:
+		kind = "panic"
+	case FailureNoInterleaving:
+		kind = "no_interleaving"
+	}
 	branches := make([][]jsonHistory, len(f.branches))
 	for i, history := range f.branches {
 		branches[i] = reportHistory(history, limit)
 	}
 	return &jsonStatefulFailure{
-		Mode: f.mode, Failure: f.kind, Branch: f.branch, Step: f.step, Command: f.command,
+		Mode: f.mode, Failure: kind, Branch: f.branch, Step: f.step, Command: f.command,
 		Error: limitReportText(f.err, limit), History: reportHistory(f.history, limit),
 		Branches: branches, ModelState: limitOptionalReportText(f.modelState, limit),
 	}

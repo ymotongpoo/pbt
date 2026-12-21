@@ -25,6 +25,10 @@ func (r *runner) reproduceCommand(path string) string {
 		parts[i] = "^" + regexp.QuoteMeta(p) + "$"
 	}
 	command := "go test -run " + shellQuote(strings.Join(parts, "/"))
+	if r.cfg.captureCase != nil {
+		// CheckFails takes its search settings from the test and ignores replay files.
+		return command
+	}
 	if path != "" {
 		command += " -pbt.replay=" + shellQuote(path)
 	} else {
@@ -48,16 +52,6 @@ func (r *runner) reproduceCommand(path string) string {
 
 func shellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", "'\"'\"'") + "'" }
 
-// caseFailure is a snapshot of a reported counterexample, after shrinking
-// and OnFail callbacks. It does not retain the case or its drawn values.
-type caseFailure struct {
-	report       string
-	messages     []string
-	signature    string
-	hasSignature bool
-	kind         failureKind
-}
-
 // report delivers only final counterexamples. Run errors, such as a coverage
 // shortfall, go directly to the test handle even when capturing failures.
 func (r *runner) report(t *T, headline string, trailer []string) {
@@ -77,9 +71,9 @@ func (r *runner) report(t *T, headline string, trailer []string) {
 	r.causality = nil
 	report := r.format(t, headline, trailer)
 	if capture := r.cfg.captureCase; capture != nil {
-		capture(caseFailure{
-			report: report, messages: slices.Clone(t.messages),
-			signature: signature, hasSignature: named, kind: t.failKind,
+		capture(Failure{
+			Report: report, Messages: slices.Clone(t.messages),
+			Signature: signature, HasSignature: named, Kind: t.failKind,
 		})
 		return
 	}

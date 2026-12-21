@@ -337,15 +337,18 @@ func healthLine(n healthNote, warning bool) string {
 	return fmt.Sprintf("health: %s: %s (IgnoreHealth(%s) hides it)", n.check, n.text, n.check)
 }
 
-func (r *runner) reportHealth() {
+// reportHealth reports whether a health check failed the run.
+func (r *runner) reportHealth() (failed bool) {
 	r.tb.Helper()
 	for _, n := range r.healthNotes() {
 		if r.cfg.checkHealth[n.check] {
 			r.tb.Errorf("[pbt] %s", healthLine(n, false))
+			failed = true
 		} else {
 			r.tb.Logf("[pbt] %s", healthLine(n, true))
 		}
 	}
+	return failed
 }
 
 func (r *runner) stableFailure(t *T) *T {

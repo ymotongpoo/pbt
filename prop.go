@@ -64,7 +64,7 @@ func runSub(t *T, sub Named) (ok bool) {
 			panic(rec)
 		default:
 			stack := debug.Stack()
-			t.failAt(failurePanic, panicKey(rec, stack), fmt.Sprintf("panic: %v", rec))
+			t.failAt(FailurePanic, panicKey(rec, stack), fmt.Sprintf("panic: %v", rec))
 			if t.stack == nil {
 				t.stack = stack
 			}
@@ -83,7 +83,7 @@ func Deadline(d time.Duration, prop Property) Property {
 		start := time.Now()
 		prop(t)
 		if elapsed := time.Since(start); elapsed > d {
-			t.fatalAt(failureDeadline, "deadline", fmt.Sprintf("took %v, longer than the deadline of %v", elapsed.Round(time.Millisecond), d))
+			t.fatalAt(FailureAssertion, "deadline", fmt.Sprintf("took %v, longer than the deadline of %v", elapsed.Round(time.Millisecond), d))
 		}
 	}
 }

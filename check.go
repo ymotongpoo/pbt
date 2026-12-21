@@ -13,8 +13,8 @@ import (
 	"time"
 )
 
-// TB is the part of testing.TB that Check uses. *testing.T, *testing.B and
-// *testing.F satisfy it.
+// TB is the part of testing.TB that [Check], [CheckFails] and [CheckExists]
+// use. *testing.T, *testing.B and *testing.F satisfy it.
 type TB interface {
 	Helper()
 	Name() string
@@ -72,8 +72,8 @@ var (
 	flagIgnoreHealth = flag.String("pbt.ignorehealth", "", "comma-separated health checks to silence (filter, large, slow, flaky, shrink, stale, duplicate)")
 )
 
-// Option adjusts how Check runs a property. Options take precedence over the
-// -pbt.* command-line flags.
+// Option adjusts how [Check], [CheckFails] and [CheckExists] run a property.
+// Options take precedence over the -pbt.* command-line flags.
 type Option func(*config)
 
 type config struct {
@@ -86,7 +86,7 @@ type config struct {
 	maxSize      int
 	observe      string
 	reportJSON   string
-	captureCase  func(caseFailure) // receives final counterexamples in place of TB.Errorf
+	captureCase  func(Failure) // receives final counterexamples in place of TB.Errorf
 	budget       time.Duration
 	shrinkTime   time.Duration
 	noSave       bool
@@ -108,9 +108,10 @@ type config struct {
 // Checks sets the number of passing test cases Check requires.
 func Checks(n int) Option { return func(c *config) { c.checks = n } }
 
-// MaxFailures sets the maximum number of distinct failure identities Check
-// reports. The default is 1. With a larger limit, failing cases also count
-// toward the case budget; shrinking may discover further identities.
+// MaxFailures sets the maximum number of distinct failure identities [Check]
+// reports or [CheckFails] returns. The default is 1. With a larger limit,
+// failing cases also count toward the case budget. Shrinking may discover
+// further identities.
 // CheckExists ignores this option.
 func MaxFailures(n int) Option { return func(c *config) { c.maxFailures = n } }
 
@@ -323,8 +324,7 @@ func Check(tb TB, prop Property, opts ...Option) {
 		return
 	}
 	if fail == nil {
-		r.reportHealth()
-		r.reportStats(passed)
+		r.reportPass(passed)
 		return
 	}
 	fail = r.stableFailure(fail)
@@ -461,30 +461,59 @@ func (r *runner) runCase(t *T) *T {
 	return t
 }
 
-// reportStats logs the statistics of a passing run and checks the Cover
-// requirements.
-func (r *runner) reportStats(passed int) {
+// reportPass checks health and coverage after a search with no failing case.
+func (r *runner) reportPass(passed int) {
+	r.tb.Helper()
+	healthFailed := r.reportHealth()
+	coverageFailed := r.reportStats(passed)
+	if r.cfg.captureCase == nil {
+		return
+	}
+	if healthFailed || coverageFailed {
+		// Keep the specific diagnostic and any reason the search ended early.
+		if r.budgetEnded {
+			r.tb.Logf("[pbt] the %s budget ended after %d passed checks", r.cfg.budget, passed)
+		}
+		return
+	}
+	if r.budgetEnded {
+		r.tb.Errorf("[pbt] expected a failing case, but the %s budget ended after %d passed checks", r.cfg.budget, passed)
+	} else {
+		r.tb.Errorf("[pbt] expected a failing case, but %d checks passed", passed)
+	}
+	// The property passed even though the enclosing test failed.
+	r.outputStatus("passed")
+}
+
+// reportStats logs statistics and reports whether a Cover requirement failed the run.
+func (r *runner) reportStats(passed int) (failed bool) {
 	r.tb.Helper()
 	st := r.stats
 	if st == nil {
 		st = newStats()
 	}
 	if r.cfg.verbose || !st.empty() || len(r.objectives) > 0 || r.budgetEnded {
-		summary := fmt.Sprintf("OK, passed %d checks (seed 0x%x)", passed, r.cfg.seed)
-		if r.budgetEnded {
-			summary = fmt.Sprintf("OK, passed %d checks in the %s budget (seed 0x%x)", passed, r.cfg.budget, r.cfg.seed)
+		var lines []string
+		if r.cfg.captureCase == nil {
+			summary := fmt.Sprintf("OK, passed %d checks (seed 0x%x)", passed, r.cfg.seed)
+			if r.budgetEnded {
+				summary = fmt.Sprintf("OK, passed %d checks in the %s budget (seed 0x%x)", passed, r.cfg.budget, r.cfg.seed)
+			}
+			lines = append(lines, summary)
 		}
-		lines := []string{summary}
 		for _, o := range r.objectives {
 			lines = append(lines, fmt.Sprintf("best %s = %s over %d search steps", o.name, formatNum(o.bestValue), passed))
 		}
 		lines = append(lines, st.lines()...)
-		r.tb.Logf("[pbt] %s", strings.Join(lines, "\n[pbt] "))
+		if len(lines) > 0 {
+			r.tb.Logf("[pbt] %s", strings.Join(lines, "\n[pbt] "))
+		}
 	}
 	if short := st.shortfalls(); len(short) > 0 {
 		msg := "[pbt] insufficient coverage:\n[pbt]   " + strings.Join(short, "\n[pbt]   ")
 		if r.cfg.checkCover {
 			r.tb.Errorf("%s", msg)
+			failed = true
 		} else {
 			r.tb.Logf("%s (add the CheckCoverage option to fail on this)", msg)
 		}
@@ -492,7 +521,9 @@ func (r *runner) reportStats(passed int) {
 	if und := st.undecided(); len(und) > 0 && r.cfg.checkCover {
 		r.tb.Errorf("[pbt] insufficient evidence for the coverage after %d cases; raise Checks to run more:\n[pbt]   %s",
 			passed, strings.Join(und, "\n[pbt]   "))
+		failed = true
 	}
+	return failed
 }
 
 // search runs test cases until one is wanted or the budget is spent. Under

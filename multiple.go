@@ -56,10 +56,8 @@ func (r *runner) checkMultiple() {
 		if len(r.failures) == 0 {
 			if err != nil {
 				r.reportReplayHealth()
-			}
-			if err == nil {
-				r.reportHealth()
-				r.reportStats(passed)
+			} else {
+				r.reportPass(passed)
 			}
 			return
 		}

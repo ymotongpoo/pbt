@@ -117,17 +117,6 @@ type (
 	discardTest struct{ reason string }
 )
 
-// A signature can replace the failure identity, but never its kind.
-type failureKind uint8
-
-const (
-	failureAssertion failureKind = iota
-	failurePanic
-	failureStateful
-	failureCommandPanic
-	failureDeadline
-)
-
 // Property is a test case parameterized by the values it draws from t.
 type Property func(t *T)
 
@@ -185,10 +174,11 @@ type T struct {
 	mu            sync.Mutex // guards failed, messages and logs, which may be touched from other goroutines
 	failKey       string     // where and how the case first failed; shrinking keeps this failure
 	signature     string     // optional case-wide replacement for failKey
+	failKind      FailureKind
 	hasSignature  bool
-	failKind      failureKind
 	failed        bool
 	discarded     bool
+	onFailRan     bool
 	discardReason string
 	messages      []string
 	logs          []string
@@ -198,7 +188,6 @@ type T struct {
 	stateful      *statefulFailure // first stateful failure, recorded on the test goroutine
 	cleanups      []func()
 	onFail        []func()
-	onFailRan     bool
 }
 
 type labelKind uint8
@@ -361,7 +350,7 @@ func (t *T) recoverPanic() {
 	switch rec := rec.(type) {
 	case nil:
 	case stopTest:
-		t.mark(failureAssertion, "")
+		t.mark(FailureAssertion, "")
 	case discardTest:
 		if !t.failed && !t.discarded {
 			t.discarded = true
@@ -374,7 +363,7 @@ func (t *T) recoverPanic() {
 			t.panicVal = rec
 			t.stack = stack
 		}
-		t.mark(failurePanic, panicKey(rec, stack))
+		t.mark(FailurePanic, panicKey(rec, stack))
 	}
 }
 
@@ -475,11 +464,11 @@ func (t *T) Error(args ...any) {
 	t.fail(fmt.Sprint(args...))
 }
 
-func (t *T) fail(msg string) { t.failAt(failureAssertion, callerKey(), msg) }
+func (t *T) fail(msg string) { t.failAt(FailureAssertion, callerKey(), msg) }
 
 // failAt records a failure under the given identity. The first failure of a
 // case fixes its identity; later ones only add messages.
-func (t *T) failAt(kind failureKind, key, msg string) {
+func (t *T) failAt(kind FailureKind, key, msg string) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.mark(kind, key)
@@ -487,13 +476,13 @@ func (t *T) failAt(kind failureKind, key, msg string) {
 }
 
 // fatalAt records a failure under the given identity and stops the case.
-func (t *T) fatalAt(kind failureKind, key, msg string) {
+func (t *T) fatalAt(kind FailureKind, key, msg string) {
 	t.failAt(kind, key, msg)
 	panic(stopTest{})
 }
 
 // mark records the kind and identity of the first failure. The caller holds t.mu.
-func (t *T) mark(kind failureKind, key string) {
+func (t *T) mark(kind FailureKind, key string) {
 	if !t.failed {
 		t.failKind, t.failKey = kind, key
 	}
@@ -549,7 +538,7 @@ func (t *T) Fail() {
 	key := callerKey()
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	t.mark(failureAssertion, key)
+	t.mark(FailureAssertion, key)
 }
 
 // FailNow marks the test case as failed and stops it. It must be called from

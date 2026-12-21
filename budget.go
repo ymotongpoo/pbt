@@ -10,16 +10,19 @@ import (
 
 var flagBudget = flag.Duration("pbt.budget", 0, "time budget for searching for cases (0 means unlimited)")
 
-// Budget limits the elapsed search time of Check and CheckExists. Zero, the
-// default, disables the limit; negative durations are invalid. The flag
-// -pbt.budget accepts the same duration. The clock starts after saved-case
-// replay, and the budget is checked before each new case, including discards,
-// extended CheckCoverage runs and targeted SearchSteps. A running case is
-// allowed to finish, so Budget cannot interrupt a blocked property.
+// Budget limits the elapsed search time of [Check], [CheckFails] and
+// [CheckExists]. Zero disables the limit. Negative durations are invalid.
+// The -pbt.budget flag sets the default for Check and CheckExists.
+// CheckFails uses no time limit unless given Budget explicitly.
+// The clock starts after saved-case replay. The runner checks the budget
+// before each new case, including discards, extended CheckCoverage runs
+// and targeted SearchSteps. A running case is allowed to finish, so Budget
+// cannot interrupt a blocked property.
 //
 // A Check passes with the cases completed before the budget expires, unless
 // it has found failures or an enabled coverage or health check fails. An
-// undecided Cover requirement fails under CheckCoverage. CheckExists fails
+// undecided Cover requirement fails under CheckCoverage. CheckFails fails
+// if it found no counterexample before the budget expired. CheckExists fails
 // if no witness was found. With MaxFailures, all collected failures are still
 // shrunk and reported. Replay and shrinking are outside this budget;
 // ShrinkTime separately bounds each failure's or witness's shrinking.

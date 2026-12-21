@@ -236,14 +236,14 @@ func (p ParallelProgram) RunParallel(t *T) {
 				call := s.Command.String()
 				value := fmt.Sprintf("%v", panics[b][i])
 				t.fatalStateful(key, fmt.Sprintf("branch %d: %s panicked: %s", b+1, call, value), statefulFailure{
-					mode: "parallel", kind: "panic", branch: b + 1, step: i + 1,
+					mode: "parallel", kind: FailureCommandPanic, branch: b + 1, step: i + 1,
 					command: call, err: value, history: prefixHistory, branches: branches,
 				})
 			}
 		}
 	}
 	if !p.explained(results, env) {
-		failure := statefulFailure{mode: "parallel", kind: "no_interleaving", history: prefixHistory, branches: logHistory()}
+		failure := statefulFailure{mode: "parallel", kind: FailureNoInterleaving, history: prefixHistory, branches: logHistory()}
 		p.model.replay(p.prefix)
 		if state, ok := p.model.state(); ok {
 			t.Logf("model state after the prefix: %s", state)

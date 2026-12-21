@@ -45,7 +45,7 @@ func NoPanic(f any, opts ...MakeOption) Property {
 				fv.Call(in)
 			}
 		}); rec != nil {
-			t.fatalAt(failurePanic, callerKey(), fmt.Sprintf("panic: %v", rec))
+			t.fatalAt(FailurePanic, callerKey(), fmt.Sprintf("panic: %v", rec))
 		}
 	}
 }
