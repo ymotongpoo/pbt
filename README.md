@@ -169,6 +169,14 @@ case to make a run pass.
 - [CHANGELOG.md](CHANGELOG.md) lists the changes of each release.
 - [AGENTS.md](AGENTS.md) is for coding agents that work on this repository.
 
+## Contributing
+
+Issues are welcome at any time. A pull request must resolve an open issue
+that has the `pr-ready` label, and must declare the AI models that helped
+to write it, with their reasoning levels. An automated check closes a pull
+request that breaks either rule. [CONTRIBUTING.md](CONTRIBUTING.md) has
+the details.
+
 ## License
 
 [Apache License 2.0](LICENSE.md)

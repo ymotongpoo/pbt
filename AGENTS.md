@@ -112,6 +112,24 @@ small and logical (library, tests, examples, docs apart), stage files
 explicitly with `git add path`, and make sure every commit builds and
 passes the tests on its own.
 
+## Pull requests
+
+`CONTRIBUTING.md` states the rules for pull requests from outside the
+project, and `.github/workflows/pr-gate.yml` closes a pull request that
+breaks them. The maintainer and the collaborators are exempt. If you work
+for anyone else, these rules apply to you:
+
+- Open a pull request only for an open issue that has the `pr-ready`
+  label, and link the issue with `Fixes #N` or `Closes #N`. If the issue
+  has no such label, do not open a pull request: tell the person that you
+  work for, and propose a comment in the issue.
+- Use `.github/PULL_REQUEST_TEMPLATE.md`. In its "AI disclosure" section,
+  write your own model ID on the `AI model:` line and your reasoning or
+  effort setting on the `Reasoning level:` line. Never write `none` there.
+
+The logic of the check is in `.github/scripts/pr-gate.cjs`. After a change
+to it or to the template, run `node --test .github/scripts/pr-gate.test.cjs`.
+
 ## Releasing
 
 1. Add the version and date to `CHANGELOG.md` and commit it as
