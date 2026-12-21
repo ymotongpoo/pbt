@@ -426,7 +426,11 @@ func (t *T) fatalStateful(key, message string, failure statefulFailure) {
 	if t.stateful == nil {
 		t.stateful = &failure
 	}
-	t.fatalAt(key, message)
+	kind := failureStateful
+	if failure.kind == "panic" {
+		kind = failureCommandPanic
+	}
+	t.fatalAt(kind, key, message)
 }
 
 type stepHistory struct {

@@ -36,7 +36,8 @@ func Conjunction(subs ...Named) Property {
 // reports whether it passed. Discards propagate.
 func runSub(t *T, sub Named) (ok bool) {
 	t.mu.Lock()
-	before, wasFailed, wasKey := len(t.messages), t.failed, t.failKey
+	before, wasFailed := len(t.messages), t.failed
+	wasKind, wasKey := t.failKind, t.failKey
 	t.failed = false
 	t.mu.Unlock()
 	defer func() {
@@ -44,8 +45,8 @@ func runSub(t *T, sub Named) (ok bool) {
 		defer t.mu.Unlock()
 		ok = !t.failed
 		if wasFailed {
-			// The first sub-property to fail fixes the identity of the case.
-			t.failKey = wasKey
+			// Keep the first sub-property's failure even if a later one panics.
+			t.failKind, t.failKey = wasKind, wasKey
 		}
 		if !ok && len(t.messages) == before {
 			t.messages = append(t.messages, "failed")
@@ -63,7 +64,7 @@ func runSub(t *T, sub Named) (ok bool) {
 			panic(rec)
 		default:
 			stack := debug.Stack()
-			t.failAt(panicKey(rec, stack), fmt.Sprintf("panic: %v", rec))
+			t.failAt(failurePanic, panicKey(rec, stack), fmt.Sprintf("panic: %v", rec))
 			if t.stack == nil {
 				t.stack = stack
 			}
@@ -82,7 +83,7 @@ func Deadline(d time.Duration, prop Property) Property {
 		start := time.Now()
 		prop(t)
 		if elapsed := time.Since(start); elapsed > d {
-			t.fatalAt("deadline", fmt.Sprintf("took %v, longer than the deadline of %v", elapsed.Round(time.Millisecond), d))
+			t.fatalAt(failureDeadline, "deadline", fmt.Sprintf("took %v, longer than the deadline of %v", elapsed.Round(time.Millisecond), d))
 		}
 	}
 }

@@ -86,6 +86,7 @@ type config struct {
 	maxSize      int
 	observe      string
 	reportJSON   string
+	captureCase  func(caseFailure) // receives final counterexamples in place of TB.Errorf
 	budget       time.Duration
 	shrinkTime   time.Duration
 	noSave       bool

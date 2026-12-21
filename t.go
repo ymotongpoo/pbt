@@ -117,6 +117,17 @@ type (
 	discardTest struct{ reason string }
 )
 
+// A signature can replace the failure identity, but never its kind.
+type failureKind uint8
+
+const (
+	failureAssertion failureKind = iota
+	failurePanic
+	failureStateful
+	failureCommandPanic
+	failureDeadline
+)
+
 // Property is a test case parameterized by the values it draws from t.
 type Property func(t *T)
 
@@ -175,6 +186,7 @@ type T struct {
 	failKey       string     // where and how the case first failed; shrinking keeps this failure
 	signature     string     // optional case-wide replacement for failKey
 	hasSignature  bool
+	failKind      failureKind
 	failed        bool
 	discarded     bool
 	discardReason string
@@ -349,7 +361,7 @@ func (t *T) recoverPanic() {
 	switch rec := rec.(type) {
 	case nil:
 	case stopTest:
-		t.mark("")
+		t.mark(failureAssertion, "")
 	case discardTest:
 		if !t.failed && !t.discarded {
 			t.discarded = true
@@ -362,7 +374,7 @@ func (t *T) recoverPanic() {
 			t.panicVal = rec
 			t.stack = stack
 		}
-		t.mark(panicKey(rec, stack))
+		t.mark(failurePanic, panicKey(rec, stack))
 	}
 }
 
@@ -463,28 +475,27 @@ func (t *T) Error(args ...any) {
 	t.fail(fmt.Sprint(args...))
 }
 
-func (t *T) fail(msg string) { t.failAt(callerKey(), msg) }
+func (t *T) fail(msg string) { t.failAt(failureAssertion, callerKey(), msg) }
 
 // failAt records a failure under the given identity. The first failure of a
 // case fixes its identity; later ones only add messages.
-func (t *T) failAt(key, msg string) {
+func (t *T) failAt(kind failureKind, key, msg string) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	t.mark(key)
+	t.mark(kind, key)
 	t.messages = append(t.messages, msg)
 }
 
 // fatalAt records a failure under the given identity and stops the case.
-func (t *T) fatalAt(key, msg string) {
-	t.failAt(key, msg)
+func (t *T) fatalAt(kind failureKind, key, msg string) {
+	t.failAt(kind, key, msg)
 	panic(stopTest{})
 }
 
-// mark sets the failed flag and, for the first failure, the identity. The
-// caller holds t.mu.
-func (t *T) mark(key string) {
+// mark records the kind and identity of the first failure. The caller holds t.mu.
+func (t *T) mark(kind failureKind, key string) {
 	if !t.failed {
-		t.failKey = key
+		t.failKind, t.failKey = kind, key
 	}
 	t.failed = true
 	t.discarded = false
@@ -538,7 +549,7 @@ func (t *T) Fail() {
 	key := callerKey()
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	t.mark(key)
+	t.mark(failureAssertion, key)
 }
 
 // FailNow marks the test case as failed and stops it. It must be called from

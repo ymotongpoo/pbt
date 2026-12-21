@@ -6,6 +6,7 @@ package pbt
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
@@ -47,10 +48,22 @@ func (r *runner) reproduceCommand(path string) string {
 
 func shellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", "'\"'\"'") + "'" }
 
-// report writes the counterexample to the test log and marks the test as
-// failed.
+// caseFailure is a snapshot of a reported counterexample, after shrinking
+// and OnFail callbacks. It does not retain the case or its drawn values.
+type caseFailure struct {
+	report       string
+	messages     []string
+	signature    string
+	hasSignature bool
+	kind         failureKind
+}
+
+// report delivers only final counterexamples. Run errors, such as a coverage
+// shortfall, go directly to the test handle even when capturing failures.
 func (r *runner) report(t *T, headline string, trailer []string) {
 	r.tb.Helper()
+	// OnFail can add messages, but the case's identity is already fixed.
+	signature, named := t.signature, t.hasSignature
 	if r.output != nil {
 		r.outputStatus("failed")
 		r.output.report.Failures = append(r.output.report.Failures, r.caseReport(t, headline))
@@ -62,7 +75,15 @@ func (r *runner) report(t *T, headline string, trailer []string) {
 	}
 	trailer = append(trailer, r.causality...)
 	r.causality = nil
-	r.tb.Errorf("%s", r.format(t, headline, trailer))
+	report := r.format(t, headline, trailer)
+	if capture := r.cfg.captureCase; capture != nil {
+		capture(caseFailure{
+			report: report, messages: slices.Clone(t.messages),
+			signature: signature, hasSignature: named, kind: t.failKind,
+		})
+		return
+	}
+	r.tb.Errorf("%s", report)
 }
 
 // format renders a test case: the headline, every value the property drew,
