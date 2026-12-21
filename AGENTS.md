@@ -22,10 +22,9 @@ the Markdown version of every guide page.
   Go port of the examples of the Japanese book 『プロパティはどう思いつくのか』
   (work in progress), whose
   tests named `...Mutant` must fail and skip unless `PBT_MUTANTS` is set,
-  checked by `discovery/run_mutants.sh`; `internal/expect` runs
-  a property that must fail and returns its report, which is how the tests
-  show a planted bug without failing the suite; `internal/clock` is a fake
-  clock.
+  checked by `discovery/run_mutants.sh`; `internal/clock` is a fake clock. The tests show a planted bug
+  without failing the suite by running the property with `pbt.CheckFails`,
+  which returns the failures and their reports.
 - `bench/` is a separate module that compares pbt with rapid.
 - `site/` is a separate module that renders `docs/guide` into HTML, Markdown
   pages, `llms.txt` and `llms-full.txt`. Its output, `site/public`, is
@@ -54,8 +53,8 @@ cd bench && go vet ./...                           # the benchmark module
 ```
 
 The parallel tests are meant to run under `-race`. Tests named
-`...IsCaught` or `...AreCaught` run a planted bug through `internal/expect`
-and assert on the report; they use `pbt.Seed(1)`, so a change to the
+`...IsCaught` or `...AreCaught` run a planted bug through `pbt.CheckFails`
+and assert on the kind and the report of each failure; they use `pbt.Seed(1)`, so a change to the
 generators or the shrinker may change which counterexample they find.
 
 ## Conventions
