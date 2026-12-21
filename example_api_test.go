@@ -28,6 +28,26 @@ func ExampleCheck() {
 	})
 }
 
+// A deliberately broken absolute value function should fail the sign check.
+// A panic with the same signature would also be a counterexample.
+func ExampleCheckFails() {
+	var t *testing.T
+	brokenAbs := func(x int) int { return x }
+	failures := pbt.CheckFails(t, func(pt *pbt.T) {
+		x := pbt.IntRange(-100, 100).Draw(pt, "x")
+		pt.Signature("nonnegative")
+		if got := brokenAbs(x); got < 0 {
+			pt.Fatalf("abs(%d) = %d", x, got)
+		}
+	})
+	if len(failures) == 0 {
+		return // CheckFails has already reported the error.
+	}
+	if f := failures[0]; f.Kind != pbt.FailureAssertion || f.Signature != "nonnegative" {
+		t.Errorf("unexpected failure: %s", f.Report)
+	}
+}
+
 // ForAll builds a property from a generator and a body, for the common case
 // of one or two inputs.
 func ExampleForAll() {

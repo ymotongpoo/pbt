@@ -56,6 +56,7 @@ func TestLogPositions(t *testing.T) {
 		"shrink":      {"shrink step "},
 		"json":        {"property failed after"},
 		"exists":      {"witness found"},
+		"checkFails":  {"expected a failing case, but 3 checks passed"},
 		"makeCheck":   {"property failed after"},
 	}
 	prefix := regexp.MustCompile(`^(\S+\.go):\d+: (.*)$`)
@@ -145,6 +146,9 @@ func TestLogPositionChild(t *testing.T) {
 	})
 	t.Run("exists", func(t *testing.T) {
 		pbt.CheckExists(t, pass, pbt.Seed(1), pbt.NoSave())
+	})
+	t.Run("checkFails", func(t *testing.T) {
+		pbt.CheckFails(t, pass, pbt.Checks(3), pbt.MaxFailures(2))
 	})
 	// The test function is a closure of MakeCheck, so the position is the
 	// call to Run.
