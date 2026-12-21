@@ -121,6 +121,9 @@ Each item links to the chapter of the guide that explains it.
   JSON reports and observations for
   [Tyche](https://github.com/tyche-pbt/tyche-extension)
   ([Properties and runs][ch04]).
+- `CheckFails`, which runs a property against a planted bug and returns
+  the counterexamples, so that a test can check that an oracle fails for
+  the expected cause ([Expecting a failure][checkfails]).
 - Stateful and parallel command testing, and an analysis that finds the
   command that caused a failure ([Stateful testing][ch05],
   [Parallel testing][ch06]).
@@ -209,3 +212,4 @@ the details.
 [ch11]: https://go.ymotongpoo.com/pbt/guide/11-reference
 [ch12]: https://go.ymotongpoo.com/pbt/guide/12-agents
 [flags]: https://go.ymotongpoo.com/pbt/guide/04-properties#options-and-flags
+[checkfails]: https://go.ymotongpoo.com/pbt/guide/04-properties#expecting-a-failure

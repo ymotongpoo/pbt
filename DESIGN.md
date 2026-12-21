@@ -60,6 +60,7 @@ commit 3983b2e, a Rust library from Datadog. The pbt column describes v0.5.0.
 | Generators of standard text formats | no | no | partial (`StringMatching`) | yes (e-mail, URL, domain, IP, dates, regular expressions) | no | yes (the package `format`) |
 | Health checks of the run | no | no | no | yes | yes | yes (warnings; `CheckHealth` makes them failures) |
 | Several distinct failures in one run | no | no | no | yes | yes (`failures(n)`) | yes (`MaxFailures`; `Signature` names the causes) |
+| Expecting a failure (`fails/1`, `expectFailure`) | yes (`fails/1`) | yes (`expectFailure`) | no | partial (`Run` returns the failure as an `error`) | partial (`check` returns a `Report` with the counterexample) | yes (`CheckFails`, after v0.8.5; returns the kind, messages and signature of each counterexample) |
 | Checking functions against specs (`check_spec`) | yes | no | no | no | no | partial (limited to "does not panic" and similar) |
 | Saving failures and replaying them | partial (in-process only) | no (only a seed to pass again) | yes | yes (a database) | yes (a regressions file, `EPHYRA_REPLAY`) | yes |
 | Hooking into a coverage-guided fuzzer | no | no | yes (`MakeFuzz`) | no | n/a (its own coverage-guided search, below) | no (out of scope) |
@@ -235,8 +236,9 @@ parallel test is flaky by nature. A shrink stopped by its budget gets a
 
 `MaxFailures(n)` keeps a run going after a failure and collects failures
 whose identity, the site of the assertion or the type and site of the
-panic, differs. The default of 1 keeps the earlier behavior and the
-`internal/expect` helper of the examples, which expects one report.
+panic, differs. The default of 1 keeps the earlier behavior. `CheckFails`
+also returns one failure by default, so a test of a planted bug that
+expects one counterexample needs no option.
 
 The shrinker learned to switch an alternative. Lowering the first choice
 of a span, such as the index of a `OneOf` or a length drawn before its
@@ -392,6 +394,20 @@ no trace for a health check. `Cover` with `CheckCoverage` can already
 measure how often the assertion is reached. The guide asks the agent to
 run the property against a mutant to check whether its oracle can fail.
 
+`CheckFails` is the runner of that check. Until v0.8.5 the guide and the
+examples counted the calls of `TB.Errorf` on a recorder, which also
+accepted a coverage shortfall, a give-up and a failed health check, and
+could not tell a planted bug from an unrelated panic. `CheckFails`
+requires a counterexample and returns it as a `Failure` with its report,
+messages, signature and `FailureKind`, so the test can check the cause.
+The errors of the run still reach `TB`. The search uses `Seed(1)` and
+ignores the search flags of the suite, such as `-pbt.seed` and
+`-pbt.checks`, so that the asserted counterexample stays the same. The
+run never reads or writes `testdata/pbt`, because a planted bug is not a
+regression case. Every report of such a run carries `"expect": "failure"`
+in `report/v1`, and its `kind` stays `check`; a reader that looks for
+regressions leaves these reports out.
+
 A change that keeps every test passing can still test less: it can delete
 a saved case or narrow a generator. The guide shows how to review such a
 change with `git`, `jq` and the reports of the base and the change, not with
@@ -503,6 +519,9 @@ type Property func(*T)
 type TB interface { Helper(); Name() string; Logf(string, ...any); Errorf(string, ...any) } // satisfied by *testing.T
 func Check(tb TB, prop Property, opts ...Option)
 func CheckExists(tb TB, prop Property, opts ...Option)   // ?EXISTS
+func CheckFails(tb TB, prop Property, opts ...Option) []Failure // fails/1: the shrunk counterexamples of a property that must fail
+type Failure struct { Report string; Messages []string; Signature string; HasSignature bool; Kind FailureKind }
+type FailureKind int                                     // FailureAssertion, FailurePanic, FailurePrecondition, FailurePostcondition, FailureCommandPanic, FailureNoInterleaving, FailureDeadline
 func ForAll[A any](g Gen[A], body func(*T, A)) Property  // and ForAll2, ForAll3
 func Conjunction(subs ...Named) Property                 // conjunction
 func Deadline(d time.Duration, prop Property) Property   // ?TIMEOUT, checked after the property returns; Timeout is the deprecated alias
@@ -899,7 +918,7 @@ and the last three from 2026-12-05.
 | Report compatibility | Preserve the console failure format and add fields within `report/v1` |
 | Stateful failures in JSON | Record the failure and command history as structured fields |
 | Saved cases | Report replay outcomes and keep the corpus intact, with no reshrinking |
-| Properties that pass without testing the contract | Measure reachability with `Cover` and test oracles with mutants as described in the guide |
+| Properties that pass without testing the contract | Measure reachability with `Cover`. Test each oracle against a mutant with `CheckFails`, which requires a counterexample, returns its kind, messages and signature, ignores the search flags and saved cases, and marks its reports with `"expect": "failure"` |
 | Reviewing a change that still passes | A recipe in the guide with `git`, `jq` and two reports; no command or new report fields until the recipe has been used |
 | Go expressions of draws | `go` and `go_reason` on top-level draws in JSON reports, written when `Draw` returns; predeclared scalars and unnamed containers of them; saved files unchanged; no scaffold exporter |
 | Discarded replay of a saved case | `HealthStale` reports it; no separate check. `CheckHealth()` without arguments leaves it a warning, and `saved_cases[].stale` stays the comparison of the draws |

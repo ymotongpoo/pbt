@@ -9,6 +9,18 @@ minor version may change the API.
 
 ### Added
 
+- `CheckFails` runs a property that must fail, for example against a
+  planted bug, and returns the shrunk counterexamples as `Failure` values
+  with the report, the messages, the signature and a `FailureKind`. It
+  fails the test when no case fails, and a coverage shortfall, a give-up
+  or a failed health check does not count as a failure. The search uses
+  `Seed(1)`, ignores the search flags such as `-pbt.seed` and
+  `-pbt.checks`, and never reads or writes `testdata/pbt`. Its JSON
+  reports carry the new field `"expect": "failure"`, and a verbose run
+  logs `failed as expected`. Chapter 4 of the guide documents the
+  function and the field, and chapter 12 uses it to test oracles and
+  leaves the marked reports out of its comparison of two runs (#25, #34,
+  #35).
 - Chapter 12 of the guide lists eight laws to consider when choosing
   properties at system boundaries. The examples show how to check cleanup
   after a failed open, compare a fake with a real file system, and count
