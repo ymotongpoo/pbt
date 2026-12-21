@@ -19,8 +19,7 @@ type Failure struct {
 type FailureKind int
 
 const (
-	// FailureAssertion means the case called a failing method of [T] or
-	// exceeded a [Deadline].
+	// FailureAssertion means the case called a failing method of [T].
 	FailureAssertion FailureKind = iota + 1
 	// FailurePanic means the property panicked outside a command's Run.
 	// This includes panics in Pre, Post and Next, and panics caught by [NoPanic].
@@ -35,6 +34,8 @@ const (
 	// FailureNoInterleaving means no interleaving of a parallel program's
 	// branches explains the observed results.
 	FailureNoInterleaving
+	// FailureDeadline means the property took longer than its [Deadline].
+	FailureDeadline
 )
 
 // String returns the Go constant name of k.
@@ -52,6 +53,8 @@ func (k FailureKind) String() string {
 		return "FailureCommandPanic"
 	case FailureNoInterleaving:
 		return "FailureNoInterleaving"
+	case FailureDeadline:
+		return "FailureDeadline"
 	default:
 		return fmt.Sprintf("FailureKind(%d)", int(k))
 	}

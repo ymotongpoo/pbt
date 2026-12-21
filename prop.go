@@ -83,7 +83,7 @@ func Deadline(d time.Duration, prop Property) Property {
 		start := time.Now()
 		prop(t)
 		if elapsed := time.Since(start); elapsed > d {
-			t.fatalAt(FailureAssertion, "deadline", fmt.Sprintf("took %v, longer than the deadline of %v", elapsed.Round(time.Millisecond), d))
+			t.fatalAt(FailureDeadline, "deadline", fmt.Sprintf("took %v, longer than the deadline of %v", elapsed.Round(time.Millisecond), d))
 		}
 	}
 }

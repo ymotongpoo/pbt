@@ -79,7 +79,8 @@ func TestCheckFailsFailureKind(t *testing.T) {
 		{"assertion", assertion, FailureAssertion, "error: broken"},
 		{"panic", panics, FailurePanic, "panic: broken"},
 		{"NoPanic", NoPanic(func() { panic("broken") }), FailurePanic, "panic: broken"},
-		{"deadline", Deadline(-time.Second, func(*T) {}), FailureAssertion, "longer than the deadline"},
+		{"deadline", Deadline(-time.Second, func(*T) {}), FailureDeadline, "longer than the deadline"},
+		{"assertion before deadline", Deadline(-time.Second, assertion), FailureAssertion, "longer than the deadline"},
 		{"precondition", sequential(blocked), FailurePrecondition, "precondition of read()"},
 		{"postcondition", failingPostcondition, FailurePostcondition, "postcondition of read() failed: broken"},
 		{"no interleaving", impossible.RunParallel, FailureNoInterleaving, "no interleaving"},
@@ -113,6 +114,7 @@ func TestFailureKindString(t *testing.T) {
 		0: "FailureKind(0)", FailureAssertion: "FailureAssertion", FailurePanic: "FailurePanic",
 		FailurePrecondition: "FailurePrecondition", FailurePostcondition: "FailurePostcondition",
 		FailureCommandPanic: "FailureCommandPanic", FailureNoInterleaving: "FailureNoInterleaving",
+		FailureDeadline: "FailureDeadline",
 	} {
 		if got := kind.String(); got != want {
 			t.Errorf("FailureKind(%d).String() = %q, want %q", kind, got, want)
