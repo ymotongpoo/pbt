@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"go.ymotongpoo.com/pbt"
-	"go.ymotongpoo.com/pbt/examples/internal/expect"
 )
 
 // namedAudit checks the same invariants as audit. Both causes share the
@@ -53,12 +52,29 @@ func TestLedgerNamedInvariants(t *testing.T) {
 }
 
 func TestAuditCausesAreCaught(t *testing.T) {
-	reports := expect.Failures(t, namedInvariants(Options{
+	failures := pbt.CheckFails(t, namedInvariants(Options{
 		AllowSelfTransfer: true,
 		AllowOverdraft:    true,
 	}), pbt.Seed(1), pbt.MaxFailures(2))
-	if len(reports) != 2 {
-		t.Fatalf("got %d reports, want two audit causes: %v", len(reports), reports)
+	if len(failures) != 2 {
+		t.Fatalf("got %d failures, want 2", len(failures))
+	}
+	// The order of the two causes is not part of the contract of the test.
+	causes := map[string]bool{}
+	var reports []string
+	for _, f := range failures {
+		t.Logf("counterexample:\n%s", f.Report)
+		if f.Kind != pbt.FailurePostcondition {
+			t.Errorf("kind = %v, want %v", f.Kind, pbt.FailurePostcondition)
+		}
+		if !f.HasSignature {
+			t.Errorf("the failure has no signature:\n%s", f.Report)
+		}
+		causes[f.Signature] = true
+		reports = append(reports, f.Report)
+	}
+	if len(causes) != 2 || !causes["money not conserved"] || !causes["overdrawn account"] {
+		t.Errorf("signatures = %v, want money not conserved and overdrawn account", causes)
 	}
 	report := strings.Join(reports, "\n")
 	for _, want := range []string{

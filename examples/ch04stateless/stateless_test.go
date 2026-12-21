@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"go.ymotongpoo.com/pbt"
-	"go.ymotongpoo.com/pbt/examples/internal/expect"
 )
 
 // Section 4.4: biggest against a model, the sorted list. The property needs
@@ -29,7 +28,7 @@ func TestBiggest(t *testing.T) {
 // The chapter's first attempt returned the head. The counterexample shrinks
 // to two elements with the larger one last, like the book's [0,1].
 func TestBiggestHeadIsCaught(t *testing.T) {
-	report := expect.Failure(t, func(t *pbt.T) {
+	failures := pbt.CheckFails(t, func(t *pbt.T) {
 		xs := pbt.SliceOfN(pbt.Int(), 1, -1).Draw(t, "xs")
 		sorted := slices.Clone(xs)
 		slices.Sort(sorted)
@@ -37,8 +36,16 @@ func TestBiggestHeadIsCaught(t *testing.T) {
 			t.Fatalf("BiggestHead(%v) = %d, want %d", xs, got, want)
 		}
 	}, pbt.Seed(1))
-	if !strings.Contains(report, "xs (SliceOfN(Int(), 1, -1)) = []int{0, 1}") {
-		t.Errorf("expected the counterexample [0, 1]:\n%s", report)
+	if len(failures) != 1 {
+		t.Fatalf("got %d failures, want 1", len(failures))
+	}
+	f := failures[0]
+	t.Logf("counterexample:\n%s", f.Report)
+	if f.Kind != pbt.FailureAssertion {
+		t.Errorf("kind = %v, want %v", f.Kind, pbt.FailureAssertion)
+	}
+	if !strings.Contains(f.Report, "xs (SliceOfN(Int(), 1, -1)) = []int{0, 1}") {
+		t.Errorf("expected the counterexample [0, 1]:\n%s", f.Report)
 	}
 }
 

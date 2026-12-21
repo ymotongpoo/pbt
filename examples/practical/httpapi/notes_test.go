@@ -12,7 +12,6 @@ import (
 	"testing"
 
 	"go.ymotongpoo.com/pbt"
-	"go.ymotongpoo.com/pbt/examples/internal/expect"
 	"go.ymotongpoo.com/pbt/format"
 )
 
@@ -252,13 +251,21 @@ func TestNotesAPI(t *testing.T) {
 // The shortest program creates a note, updates it once, so that a stale
 // version exists, and updates it again with the old version.
 func TestStaleUpdateIsCaught(t *testing.T) {
-	report := expect.Failure(t, func(t *pbt.T) {
+	failures := pbt.CheckFails(t, func(t *pbt.T) {
 		h := &harness{client: serve(t, Options{IgnoreIfMatch: true})}
 		h.program().Draw(t, "cmds").RunSequential(t)
 	}, pbt.Seed(1))
-	program := report[strings.Index(report, "Program{"):strings.Index(report, "}")]
-	if strings.Count(program, "\n") > 4 || strings.Count(program, "= update(") != 2 || !strings.Contains(report, "status 200, want 412") {
-		t.Errorf("expected a create and two updates, the second one stale:\n%s", report)
+	if len(failures) != 1 {
+		t.Fatalf("got %d failures, want 1", len(failures))
+	}
+	f := failures[0]
+	t.Logf("counterexample:\n%s", f.Report)
+	if f.Kind != pbt.FailurePostcondition {
+		t.Errorf("kind = %v, want %v", f.Kind, pbt.FailurePostcondition)
+	}
+	program := f.Report[strings.Index(f.Report, "Program{"):strings.Index(f.Report, "}")]
+	if strings.Count(program, "\n") > 4 || strings.Count(program, "= update(") != 2 || !strings.Contains(f.Report, "status 200, want 412") {
+		t.Errorf("expected a create and two updates, the second one stale:\n%s", f.Report)
 	}
 }
 
@@ -274,7 +281,7 @@ func TestNotesAPIParallel(t *testing.T) {
 // second overwrites the first. A get or a list after them then shows one
 // note where the model has two, which no interleaving explains.
 func TestRacyIDsAreCaught(t *testing.T) {
-	report := expect.Failure(t, func(t *pbt.T) {
+	failures := pbt.CheckFails(t, func(t *pbt.T) {
 		h := &harness{}
 		// The competing creates need no setup; omit the prefix to keep
 		// shrinking focused on the concurrent requests that expose the race.
@@ -284,7 +291,15 @@ func TestRacyIDsAreCaught(t *testing.T) {
 			prog.RunParallel(t)
 		}
 	}, pbt.Seed(1), pbt.Checks(200))
-	if !strings.Contains(report, "no interleaving") {
-		t.Errorf("expected a failure that no interleaving explains:\n%s", report)
+	if len(failures) != 1 {
+		t.Fatalf("got %d failures, want 1", len(failures))
+	}
+	f := failures[0]
+	t.Logf("counterexample:\n%s", f.Report)
+	if f.Kind != pbt.FailureNoInterleaving {
+		t.Errorf("kind = %v, want %v", f.Kind, pbt.FailureNoInterleaving)
+	}
+	if !strings.Contains(f.Report, "no interleaving") {
+		t.Errorf("expected a failure that no interleaving explains:\n%s", f.Report)
 	}
 }

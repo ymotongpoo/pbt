@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"go.ymotongpoo.com/pbt"
-	"go.ymotongpoo.com/pbt/examples/internal/expect"
 )
 
 // handoff follows two workers contending for one job. The generated wait
@@ -70,19 +69,27 @@ func TestLeaseHandoff(t *testing.T) {
 }
 
 func TestStaleAckCausalityIsCaught(t *testing.T) {
-	report := expect.Failure(t, func(t *pbt.T) {
+	failures := pbt.CheckFails(t, func(t *pbt.T) {
 		// Reset both the queue and clock on every continuation and replay.
 		newHarness(Options{IgnoreToken: true}).handoff().Draw(t, "cmds").RunSequential(t)
 	}, pbt.Seed(1), pbt.Causality(8))
-	if !strings.Contains(report, "ack(var2) returned <nil>, want jobqueue: lease is not current") ||
-		!strings.Contains(report, "causality (8 continuations per prefix, seed 0x1):") {
-		t.Fatalf("expected the stale ack and its causality report:\n%s", report)
+	if len(failures) != 1 {
+		t.Fatalf("got %d failures, want 1", len(failures))
+	}
+	f := failures[0]
+	t.Logf("counterexample:\n%s", f.Report)
+	if f.Kind != pbt.FailurePostcondition {
+		t.Errorf("kind = %v, want %v", f.Kind, pbt.FailurePostcondition)
+	}
+	if !strings.Contains(f.Report, "ack(var2) returned <nil>, want jobqueue: lease is not current") ||
+		!strings.Contains(f.Report, "causality (8 continuations per prefix, seed 0x1):") {
+		t.Fatalf("expected the stale ack and its causality report:\n%s", f.Report)
 	}
 	// The rise refers to the original program, before shrinking. A
 	// timeout makes a lease stale; leasing again exposes the missing token
 	// check. Sampled rates suggest a cause, rather than proving one.
-	if !strings.Contains(report, "largest measured rise at step 3: advance(") &&
-		!strings.Contains(report, "largest measured rise at step 4: lease()") {
-		t.Fatalf("expected the largest rise at a lease expiry or the second lease:\n%s", report)
+	if !strings.Contains(f.Report, "largest measured rise at step 3: advance(") &&
+		!strings.Contains(f.Report, "largest measured rise at step 4: lease()") {
+		t.Fatalf("expected the largest rise at a lease expiry or the second lease:\n%s", f.Report)
 	}
 }

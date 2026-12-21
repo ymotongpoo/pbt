@@ -16,7 +16,6 @@ import (
 
 	"go.ymotongpoo.com/pbt"
 	"go.ymotongpoo.com/pbt/examples/ch04stateless"
-	"go.ymotongpoo.com/pbt/examples/internal/expect"
 )
 
 // Section 5.1: the first word counter only knew about single spaces. A
@@ -242,14 +241,22 @@ func TestTextLike(t *testing.T) {
 // purpose: the report below shows the map literal and the inputs, not the
 // hash table.
 func TestDictionaryReportIsReadable(t *testing.T) {
-	report := expect.Failure(t, func(t *pbt.T) {
+	failures := pbt.CheckFails(t, func(t *pbt.T) {
 		d := pbt.MapOf(pbt.IntRange(0, 100), pbt.Bool()).Draw(t, "dict")
 		if len(d) >= 3 {
 			t.Fatalf("size %d", len(d))
 		}
 	}, pbt.Seed(1))
-	if !strings.Contains(report, "dict (MapOf(IntRange(0, 100), Bool())) = map[int]bool{0:false, 1:false, 2:false}") {
-		t.Errorf("report does not show the minimal map:\n%s", report)
+	if len(failures) != 1 {
+		t.Fatalf("got %d failures, want 1", len(failures))
+	}
+	f := failures[0]
+	t.Logf("counterexample:\n%s", f.Report)
+	if f.Kind != pbt.FailureAssertion {
+		t.Errorf("kind = %v, want %v", f.Kind, pbt.FailureAssertion)
+	}
+	if !strings.Contains(f.Report, "dict (MapOf(IntRange(0, 100), Bool())) = map[int]bool{0:false, 1:false, 2:false}") {
+		t.Errorf("report does not show the minimal map:\n%s", f.Report)
 	}
 }
 
@@ -373,7 +380,7 @@ var fileGen = pbt.Custom("file", func(t *pbt.T) *os.File {
 })
 
 func TestFileGenerator(t *testing.T) {
-	report := expect.Failure(t, func(t *pbt.T) {
+	failures := pbt.CheckFails(t, func(t *pbt.T) {
 		f := fileGen.Draw(t, "f")
 		info, err := f.Stat()
 		if err != nil {
@@ -383,7 +390,15 @@ func TestFileGenerator(t *testing.T) {
 			t.Fatalf("file has %d bytes", info.Size())
 		}
 	}, pbt.Seed(1))
-	if !strings.Contains(report, "  lines (SliceOf(BytesN(1, 10))) = [][]uint8{") {
-		t.Errorf("report does not show the written lines:\n%s", report)
+	if len(failures) != 1 {
+		t.Fatalf("got %d failures, want 1", len(failures))
+	}
+	f := failures[0]
+	t.Logf("counterexample:\n%s", f.Report)
+	if f.Kind != pbt.FailureAssertion {
+		t.Errorf("kind = %v, want %v", f.Kind, pbt.FailureAssertion)
+	}
+	if !strings.Contains(f.Report, "  lines (SliceOf(BytesN(1, 10))) = [][]uint8{") {
+		t.Errorf("report does not show the written lines:\n%s", f.Report)
 	}
 }

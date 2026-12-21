@@ -13,7 +13,6 @@ import (
 
 	"go.ymotongpoo.com/pbt"
 	"go.ymotongpoo.com/pbt/examples/internal/clock"
-	"go.ymotongpoo.com/pbt/examples/internal/expect"
 )
 
 const (
@@ -263,11 +262,19 @@ func TestQueue(t *testing.T) {
 // shortest program leases the job, gives it back, by a nack or by letting
 // the lease expire, leases it again and acks with the first lease.
 func TestStaleAckIsCaught(t *testing.T) {
-	report := expect.Failure(t, func(t *pbt.T) {
+	failures := pbt.CheckFails(t, func(t *pbt.T) {
 		newHarness(Options{IgnoreToken: true}).program().Draw(t, "cmds").RunSequential(t)
 	}, pbt.Seed(1))
-	program := report[strings.Index(report, "Program{"):strings.Index(report, "}")]
-	if strings.Count(program, "= lease()") != 2 || !strings.Contains(program, "= ack(var2)") || !strings.Contains(report, "ack(var2) returned <nil>, want jobqueue: lease is not current") {
-		t.Errorf("expected two leases and an ack with the first one:\n%s", report)
+	if len(failures) != 1 {
+		t.Fatalf("got %d failures, want 1", len(failures))
+	}
+	f := failures[0]
+	t.Logf("counterexample:\n%s", f.Report)
+	if f.Kind != pbt.FailurePostcondition {
+		t.Errorf("kind = %v, want %v", f.Kind, pbt.FailurePostcondition)
+	}
+	program := f.Report[strings.Index(f.Report, "Program{"):strings.Index(f.Report, "}")]
+	if strings.Count(program, "= lease()") != 2 || !strings.Contains(program, "= ack(var2)") || !strings.Contains(f.Report, "ack(var2) returned <nil>, want jobqueue: lease is not current") {
+		t.Errorf("expected two leases and an ack with the first one:\n%s", f.Report)
 	}
 }
