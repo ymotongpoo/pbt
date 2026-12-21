@@ -16,8 +16,8 @@ place to look when the book's examples feel far from your own code.
 | `ledger` | Transfers between accounts | A model that predicts every result next to an audit command that checks only the invariants, a transfer that creates money, a parallel test that catches an overdraft race, and `Signature` with `MaxFailures` to report money creation and overdrafts apart |
 
 Every package has tests that run against the correct system and tests
-that run against planted bugs through `internal/expect`, which
-records the failure report instead of failing the suite. Run
+that run against planted bugs through `pbt.CheckFails`, which
+returns the failure with its report instead of failing the suite. Run
 
 ```sh
 go test -v -run Caught ./practical/...
@@ -41,8 +41,8 @@ The fixed five-command scenario keeps the handoff and bounds diagnostic work.
 `AllowOverdraft`. The audit names its violated invariant with `Signature`.
 `MaxFailures(2)` then reports "money not conserved" and "overdrawn account"
 separately, although both failures share the audit postcondition.
-`expect.Failures` returns every report; `expect.Failure` keeps returning
-only the first. The names omit generated values so shrinking can reduce
+`pbt.CheckFails` returns both failures, and the test compares their
+signatures as a set, since their order is not part of its contract. The names omit generated values so shrinking can reduce
 balances and transfer amounts without changing the failure's identity.
 `TestLedgerNamedInvariants` checks the same audit against the correct ledger.
 
