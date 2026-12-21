@@ -101,4 +101,5 @@ func (r *runner) checkMultiple() {
 		// Run-level diagnostics belong to the whole search, so print them once.
 		r.health = nil
 	}
+	r.logExpectedFailures(passed, len(results))
 }

@@ -69,7 +69,14 @@ func (k FailureKind) String() string {
 // If no case fails, CheckFails calls tb.Errorf and returns nil. Check the
 // length before indexing the result. Run errors such as a configuration
 // error, too many discards, missed coverage or a failed health check still
-// reach tb. An output error can accompany a nonempty result.
+// reach tb. Finding a counterexample satisfies the expectation. The
+// enclosing test can still fail, for example if pbt cannot write the
+// report or gives up while looking for a second counterexample.
+//
+// [ReportJSON] records the expectation on every run. A nonempty failures
+// array means CheckFails found a counterexample. A nonempty errors array
+// means it called tb.Errorf. Both can occur in the same report. [Verbose]
+// logs one summary when CheckFails returns one or more counterexamples.
 //
 // The search uses [Seed](1) and the usual defaults unless opts override
 // them. CheckFails ignores -pbt.seed, -pbt.checks, -pbt.startsize,
@@ -101,4 +108,17 @@ func CheckFails(tb TB, prop Property, opts ...Option) []Failure {
 	})
 	Check(tb, prop, options...)
 	return failures
+}
+
+// Log once after reporting all counterexamples, including any found during shrinking.
+func (r *runner) logExpectedFailures(passed, count int) {
+	if r.cfg.captureCase == nil || !r.cfg.verbose || count == 0 {
+		return
+	}
+	r.tb.Helper()
+	if count == 1 {
+		r.tb.Logf("[pbt] failed as expected after %d passed checks (seed 0x%x)", passed, r.cfg.seed)
+	} else {
+		r.tb.Logf("[pbt] failed as expected with %d failures after %d passed checks (seed 0x%x)", count, passed, r.cfg.seed)
+	}
 }

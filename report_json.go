@@ -17,17 +17,25 @@ import (
 
 var flagJSON = flag.String("pbt.json", "", "append a JSON run report to this file")
 
-// ReportJSON appends one JSON object and newline after each Check or CheckExists
-// to path, as does -pbt.json=path. An empty path disables reports. The parent
-// directory must exist. Writes use O_APPEND, a process-wide mutex and one Write
-// per line, including parallel subtests. This does not coordinate separate
-// processes on filesystems that lack atomic append. Write or close errors call
-// TB.Errorf: requesting a report makes its delivery part of the test's success.
+// ReportJSON appends one JSON object and newline to path after each call to
+// [Check], [CheckFails] or [CheckExists], as does -pbt.json=path. An empty
+// path disables reports. The parent directory must exist.
+// Writes use O_APPEND, a process-wide mutex and one Write per line, including
+// parallel subtests. This does not coordinate separate processes on filesystems
+// that lack atomic append. A write or close error calls TB.Errorf and fails
+// the test even when CheckFails found the expected counterexample.
 //
 // The schema is "go.ymotongpoo.com/pbt/report/v1". Consumers should ignore unknown
 // fields. Its fields are:
-//   - schema, test, seed (a hexadecimal string), kind (check or exists), status
-//     (passed, failed, gave_up, no_witness or error), and errors (strings).
+//   - schema, test, seed (a hexadecimal string) and kind ("check" for Check
+//     and CheckFails, "exists" for CheckExists).
+//   - expect is "failure" on every CheckFails run, even when no case fails.
+//     Check and CheckExists omit this field. Older reports also omit it.
+//   - status (passed, failed, gave_up, no_witness or error) records the
+//     property run's outcome. The errors array lists messages sent to TB.Errorf.
+//     For CheckFails, a nonempty failures array means the expectation was
+//     met. The status can be "failed" with no errors when a case fails,
+//     or "passed" with an error when all cases pass.
 //   - checks_passed, rejected, discards: search-only counts; rejected counts
 //     failing candidates, including CheckExists candidates. Replay and shrink
 //     evaluations are excluded. A found witness counts as one passed check.
@@ -73,8 +81,8 @@ var flagJSON = flag.String("pbt.json", "", "append a JSON run report to this fil
 //     Stale indicates that the replay differs from the saved draw comments,
 //     regardless of health options. It is the draw comparison of HealthStale
 //     alone: for a discarded replay, read status. Each cleaned path appears
-//     once. NoReplay omits the testdata directory. CheckExists always emits
-//     an empty array.
+//     once. NoReplay omits the testdata directory. CheckFails and CheckExists
+//     always emit an empty array.
 //   - witness: a case object like a failure, present only when CheckExists succeeds.
 //   - health: objects with kind (a HealthCheck constant name) and message.
 //   - statistics: cases, labels (Classify/Collect counts), classes (Aggregate
@@ -183,6 +191,7 @@ type jsonReport struct {
 	Test        string          `json:"test"`
 	Seed        string          `json:"seed"`
 	Kind        string          `json:"kind"`
+	Expect      string          `json:"expect,omitempty"`
 	Status      string          `json:"status"`
 	Errors      []string        `json:"errors"`
 	Passed      int             `json:"checks_passed"`
@@ -227,6 +236,9 @@ func (r *runner) startOutput() {
 		Schema: reportSchema, Test: r.tb.Name(), Seed: fmt.Sprintf("0x%x", r.cfg.seed), Kind: kind, Status: "passed",
 		Errors: []string{}, Failures: []jsonCase{}, SavedCases: []jsonSavedCase{}, Health: []jsonHealth{}, Objectives: []jsonObjective{},
 	}}
+	if r.cfg.captureCase != nil {
+		r.output.report.Expect = "failure"
+	}
 	r.tb = &outputTB{TB: r.tb, output: r.output}
 	if r.cfg.observe != "" {
 		r.startObservations()

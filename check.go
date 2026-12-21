@@ -179,8 +179,11 @@ func ReplayFile(path string) Option { return func(c *config) { c.replayFile = pa
 // before searching.
 func NoReplay() Option { return func(c *config) { c.noReplay = true } }
 
-// Verbose makes Check log passing saved cases, the summary of a passing run,
-// and every accepted shrinking step, as the -pbt.v flag does.
+// Verbose makes [Check] log passing saved cases, the summary of a passing run,
+// and every accepted shrinking step, as the -pbt.v flag does. [CheckFails]
+// logs one summary whenever it returns counterexamples, even if it also
+// reports a run error. The summary includes the number of passed checks
+// and the seed.
 func Verbose() Option { return func(c *config) { c.verbose = true } }
 
 // SearchSteps sets the number of cases a targeted search runs, as PropEr's
@@ -339,6 +342,7 @@ func Check(tb TB, prop Property, opts ...Option) {
 	}
 	trailer = append(trailer, "reproduce: "+r.reproduceCommand(""))
 	r.report(minimal, fmt.Sprintf("property failed after %d passed checks and %d shrink steps", passed, steps), trailer)
+	r.logExpectedFailures(passed, 1)
 }
 
 // MakeCheck turns a property into a test function.
