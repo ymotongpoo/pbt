@@ -1,5 +1,5 @@
 # Properties and runs
-<!-- summary: Options and flags, discards, setup and cleanup, property combinators, several failures with MaxFailures and Signature, seeds and stale replay, search time budgets, JSON run reports, and OpenPBTStats observations and how to view them in Tyche. -->
+<!-- summary: Options and flags, discards, setup and cleanup, property combinators, several failures with MaxFailures and Signature, expected failures with CheckFails, seeds and stale replay, search time budgets, JSON run reports, and OpenPBTStats observations and how to view them in Tyche. -->
 
 This chapter covers the shape of a run: how many cases, which sizes, how discards are handled, what runs before and after a case, how properties combine, and how a failure is reproduced.
 
@@ -124,6 +124,85 @@ By default, two failures are different when they fail at different lines, or pan
 
 When several causes share one assertion, call `t.Signature` with a stable name for each cause. `MaxFailures` then collects the names separately, even though every failure reaches the same line. The [named port example in chapter 3](03-shrinking.md#the-failure-stays-the-same) separates an invalid port that the parser accepts from a valid port that it rejects.
 
+## Expecting a failure
+
+`CheckFails` checks that a property can find a bug. Run the property against code that is wrong on purpose, such as the parser of the previous section. `CheckFails` shrinks each counterexample and returns it. It does not report the counterexample as an error of the test. [Chapter 12](12-agents.md#check-that-the-property-can-fail) uses it to test each oracle with a planted bug.
+
+<!-- snippet: check_fails_test.go#check-fails -->
+
+`CheckFails` returns a `[]Failure` with one entry per counterexample, in the order of discovery. `go test -v` shows the `Report` that the listing logs:
+
+```text
+[pbt] property failed after 3 passed checks and 9 shrink steps (size 4)
+[pbt] s (StringOf(SampledFrom(10 values))) = "0"
+[pbt] error: parsePort("0") accepted 0
+[pbt] reproduce: go test -run '^TestPortPropertyCatchesBug$'
+```
+
+| Field of `Failure` | Contents |
+| --- | --- |
+| `Report` | the console report of the case, with the command that runs the test again |
+| `Messages` | the errors that the case recorded, including those from `OnFail` |
+| `Signature`, `HasSignature` | the name that `t.Signature` set, and whether the case set one |
+| `Kind` | the cause of the first failure in the final case |
+
+Any failing case meets the expectation, including a panic that has nothing to do with the planted bug. Check `Kind` first, and then the signature or the messages.
+
+| `Kind` | Cause |
+| --- | --- |
+| `FailureAssertion` | the case called a failing method of `T`, such as `Errorf` or `Fatalf` |
+| `FailurePanic` | the property panicked outside the `Run` of a command; this covers `Pre`, `Post`, `Next` and the panics that `NoPanic` catches |
+| `FailurePrecondition` | the `Pre` of a command returned false when the program ran |
+| `FailurePostcondition` | the `Post` of a command returned an error |
+| `FailureCommandPanic` | the `Run` of a command panicked, in a sequential or a parallel program |
+| `FailureNoInterleaving` | no interleaving of the branches of a parallel program explains the results |
+| `FailureDeadline` | the property took longer than its `Deadline` |
+
+A property panic has no entry in `Messages`. Its text is in `Report`.
+
+`MaxFailures(n)` makes `CheckFails` return up to `n` failures. The next test uses the [named port property of chapter 3](03-shrinking.md#the-failure-stays-the-same) and requires both causes:
+
+<!-- snippet: check_fails_test.go#check-fails-causes -->
+
+The limit is an upper bound. A property with one cause returns one failure and no error, so the test requires the exact count. The test sorts the names, because the order of discovery is not part of its contract. `t.Signature("")` sets a valid name, and `HasSignature` separates it from a case that set no name.
+
+### When no case fails
+
+If the run ends without a counterexample, `CheckFails` calls `tb.Errorf` and returns nil. `Errorf` fails the test but does not stop it. Check the length before you index the result, as both listings do with `Fatalf`.
+
+A run that passes all its checks, or passes until its `Budget` ends, reports that it expected a failing case:
+
+```text
+[pbt] expected a failing case, but 100 checks passed
+[pbt] expected a failing case, but the 3s budget ended after 3 passed checks
+```
+
+A run that gives up, misses a coverage requirement or fails a health check reports only its own diagnostic:
+
+```text
+[pbt] gave up after 101 discarded test cases (0 passed); last reason: assumption failed; sources: Assume at check_fails_test.go:146 (101 discards)
+[pbt] insufficient coverage:
+[pbt]   large: 0.0% of 100 cases, required 50.0%
+[pbt] health: HealthFilter: 629 of 729 cases were discarded; most by Assume at health_test.go:18 (629) (IgnoreHealth(HealthFilter) hides it)
+```
+
+None of these runs found a counterexample, so `CheckFails` rejects them. To assert on such a diagnostic itself, pass a recorder that implements `pbt.TB` to `Check`. [Chapter 12](12-agents.md#investigate-a-failure) lists such a recorder.
+
+A non-empty result does not mean that the test passes. An error of the run still reaches `tb`. For example, pbt cannot write the JSON report, or the search finds one failure and then gives up before it finds a second.
+
+### Search settings and files
+
+The search uses `Seed(1)` and the defaults of the table in [Options and flags](#options-and-flags) unless the test passes an option. `CheckFails` ignores the flags `-pbt.seed`, `-pbt.checks`, `-pbt.startsize`, `-pbt.maxsize`, `-pbt.searchsteps`, `-pbt.budget`, `-pbt.failures` and `-pbt.coverage`. A flag for the whole `go test` run therefore does not change the counterexample that the test asserts on. The options `Seed`, `Checks`, `Sizes`, `SearchSteps`, `Budget`, `MaxFailures` and `CoverageGuided` still apply. The other settings follow their options and flags as in `Check`: shrink time, causality, health checks, verbosity, JSON reports and observations.
+
+`CheckFails` never saves a counterexample and never reads one, so a planted bug leaves no file under `testdata/pbt`. `TestdataDir`, `NoSave`, `NoReplay`, `ReplayFile`, `-pbt.nosave` and `-pbt.replay` have no effect. The search still replays a failing case in memory to check that it recurs and to shrink it. The `reproduce:` line of a report runs the test without `-pbt.*` flags.
+
+With `Verbose` or `-pbt.v`, a call that returns at least one failure logs one summary. These are the summaries of the two listings:
+
+```text
+[pbt] failed as expected after 3 passed checks (seed 0x1)
+[pbt] failed as expected with 2 failures after 6 passed checks (seed 0x1)
+```
+
 ## Seeds, saved cases and replay
 
 When a search finds a failure, the `reproduce:` line gives a command that runs the test again with the same seed. The command also carries `-pbt.checks`, `-pbt.startsize`, `-pbt.maxsize` and `-pbt.searchsteps` when the command line set them to a value other than the default and the test used that value, because they decide which cases the search reaches. Options in the test code apply again by themselves. A coverage-guided search depends on the coverage of the whole process, so replay its saved case instead.
@@ -150,11 +229,12 @@ The warning names the file and what discarded the case: the line of the `Assume`
 
 ## Machine-readable output
 
-`ReportJSON(path)` or `-pbt.json=path` appends one JSON line after each `Check` or `CheckExists`. The default empty path disables output. Create the parent directory first. The schema name is `go.ymotongpoo.com/pbt/report/v1`; readers should ignore unknown fields.
+`ReportJSON(path)` or `-pbt.json=path` appends one JSON line after each `Check`, `CheckFails` or `CheckExists`. The default empty path disables output. Create the parent directory first. The schema name is `go.ymotongpoo.com/pbt/report/v1`; readers should ignore unknown fields.
 
 | Fields | Contents |
 | --- | --- |
 | `test`, `seed`, `kind`, `status`, `errors` | test name, hexadecimal seed, `check` or `exists`, outcome and error messages |
+| `expect` | `failure` in every report of `CheckFails`; absent in the reports of `Check` and `CheckExists` |
 | `checks_passed`, `rejected`, `discards` | search counts, excluding replay and shrinking; `rejected` counts failing candidates |
 | `budget_exhausted`, `durations_seconds` | whether time ended the search, plus total, search and shrink durations |
 | `failures`, `witness` | case objects with `identity`, `headline`, `draws`, `saved_path`, `reproduce`, `messages`, `logs`, `panic` and `stateful` |
@@ -162,6 +242,8 @@ The warning names the file and what discarded the case: the line of the `Assume`
 | `health`, `statistics`, `objectives` | diagnostics, labels, coverage requirements, measurements and best utilities |
 
 `status` is `passed`, `failed`, `gave_up`, `no_witness` or `error`. Draw values are rendered strings and follow `ReportLimit` and `ReportDepth`. Non-finite numbers use the strings `NaN`, `+Inf` and `-Inf`. Strings are not HTML-escaped, so `<nil>` and `&T{...}` appear as the text report prints them.
+
+Every report of a [`CheckFails`](#expecting-a-failure) call has `"expect": "failure"`, whatever its `status`, and its `kind` stays `check`. Reports of `Check` and `CheckExists` have no such key, and neither do the reports of pbt v0.8.5 and earlier. `status` still records the outcome of the property run. It is `failed` when the property caught the planted bug and `passed` when no case failed. Read the two arrays of a marked report instead. The expectation was met when `failures` is not empty. pbt failed the enclosing test when `errors` is not empty. Both can be true in one report, for example when the search finds one failure and then gives up before it finds a second. A program that looks for regressions excludes the marked reports first, as [the comparison in chapter 12](12-agents.md#review-a-change-that-still-passes) does.
 
 Each draw has `label`, `generator`, `value`, `depth`, `go` and `go_reason`. `value` is the rendered text of the value at the end of the case and follows `ReportLimit` and `ReportDepth`. `go` is a Go expression of the value as `Draw` returned it, before the property could change a slice or map in place, and it is never cut. A top-level scalar carries a conversion when an untyped constant would declare another type, as in `int8(-3)`; `int`, `bool`, `string` and `float64` values stay bare. `go` covers `bool`, `string`, the integer and float types, and unnamed slices, arrays and maps of them, such as `[]int`, `[3]uint8` and `map[string][]float64`. Go cannot tell `rune` from `int32` or `byte` from `uint8`, so those appear as `int32(48)` and `[]uint8{104, 105}`.
 

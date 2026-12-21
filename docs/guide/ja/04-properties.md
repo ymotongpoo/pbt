@@ -1,5 +1,5 @@
 # プロパティと実行
-<!-- summary: 実行のオプションとフラグ、Assumeと破棄、SetupとCleanup、Conjunction、Deadline、OnFail、Recover、NoPanic、MaxFailuresとSignatureによる1回の実行での複数の失敗、シードと保存されたケースの再生と陳腐化、探索の時間予算、JSONの実行報告、Tycheが読むOpenPBTStatsの観測記録とTycheでの表示。 -->
+<!-- summary: 実行のオプションとフラグ、Assumeと破棄、SetupとCleanup、Conjunction、Deadline、OnFail、Recover、NoPanic、MaxFailuresとSignatureによる1回の実行での複数の失敗、CheckFailsによる失敗の期待、シードと保存されたケースの再生と陳腐化、探索の時間予算、JSONの実行報告、Tycheが読むOpenPBTStatsの観測記録とTycheでの表示。 -->
 
 実行の形を決める要素を扱います。
 ケースの数、サイズ、破棄したケースの扱い、ケースの前後に動くもの、プロパティの組み合わせ、失敗の再現です。
@@ -185,6 +185,113 @@ Goは実行中の関数を中断できないので、`Deadline` はプロパテ�
 すべての失敗が同じ行に届いても、`MaxFailures` は名前ごとに分けて集めます。
 [3章の名前付きのポートの例](03-shrinking.md#失敗は同じものに保たれる)は、パーサーが受け付けてしまう不正なポートと、拒んでしまう正しいポートを分けています。
 
+## 失敗を期待する
+
+`CheckFails` は、プロパティがバグを見つけられることを確かめます。
+前の節のパーサーのように、意図的に誤らせたコードに対してプロパティを実行してください。
+`CheckFails` は反例をそれぞれ縮小して返します。
+反例をテストのエラーとしては報告しません。
+[12章](12-agents.md#プロパティが失敗することを確かめる)では、意図的に入れたバグでオラクルを1つずつ確かめるために使います。
+
+<!-- snippet: check_fails_test.go#check-fails -->
+
+`CheckFails` は `[]Failure` を返し、反例1件につき1つの要素が見つけた順に並びます。
+`go test -v` では、リストがログに出す `Report` を確認できます。
+
+```text
+[pbt] property failed after 3 passed checks and 9 shrink steps (size 4)
+[pbt] s (StringOf(SampledFrom(10 values))) = "0"
+[pbt] error: parsePort("0") accepted 0
+[pbt] reproduce: go test -run '^TestPortPropertyCatchesBug$'
+```
+
+| `Failure` のフィールド | 内容 |
+| --- | --- |
+| `Report` | そのケースのコンソール向けの報告。テストを再実行するコマンドを含む |
+| `Messages` | そのケースが記録したエラー。`OnFail` が記録したものを含む |
+| `Signature`、`HasSignature` | `t.Signature` で付けた名前と、ケースが名前を付けたかどうか |
+| `Kind` | 最終的なケースで最初に起きた失敗の原因 |
+
+失敗するケースであれば、どれでも期待を満たします。
+意図的に入れたバグと関係のないパニックでも同じです。
+まず `Kind` を検査し、次に名前かメッセージを検査してください。
+
+| `Kind` | 原因 |
+| --- | --- |
+| `FailureAssertion` | ケースが `Errorf` や `Fatalf` のような、`T` の失敗させるメソッドを呼んだ |
+| `FailurePanic` | コマンドの `Run` の外でプロパティがパニックした。`Pre`、`Post`、`Next` でのパニックと、`NoPanic` が捕まえたパニックを含む |
+| `FailurePrecondition` | プログラムの実行時に、コマンドの `Pre` がfalseを返した |
+| `FailurePostcondition` | コマンドの `Post` がエラーを返した |
+| `FailureCommandPanic` | 逐次か並行のプログラムで、コマンドの `Run` がパニックした |
+| `FailureNoInterleaving` | 並行のプログラムの枝のどの交互配置も、得られた結果を説明できない |
+| `FailureDeadline` | プロパティが `Deadline` より長くかかった |
+
+プロパティのパニックは `Messages` に要素を残しません。
+パニックの文面は `Report` に入ります。
+
+`MaxFailures(n)` を指定すると、`CheckFails` は最大 `n` 件の失敗を返します。
+次のテストは[3章の名前付きのポートのプロパティ](03-shrinking.md#失敗は同じものに保たれる)を使い、両方の原因を要求します。
+
+<!-- snippet: check_fails_test.go#check-fails-causes -->
+
+`n` は上限です。
+原因が1つしかないプロパティは失敗を1件だけ返し、エラーにはなりません。
+そのため、このテストは件数が一致することを要求しています。
+見つけた順序はこのテストが確かめたい契約に含まれないので、名前を整列してから比べています。
+`t.Signature("")` も有効な名前を付けます。
+`HasSignature` は、空の名前を付けたケースと、名前を付けなかったケースを区別します。
+
+### 失敗するケースがない場合
+
+実行が反例なしで終わると、`CheckFails` は `tb.Errorf` を呼び、nilを返します。
+`Errorf` はテストを失敗にしますが、テストを止めません。
+2つのリストが `Fatalf` で行っているように、結果に添字でアクセスする前に長さを検査してください。
+
+すべてのチェックに通過した実行と、`Budget` が尽きるまで通過した実行は、失敗するケースを期待していたことを報告します。
+
+```text
+[pbt] expected a failing case, but 100 checks passed
+[pbt] expected a failing case, but the 3s budget ended after 3 passed checks
+```
+
+探索を諦めた実行、カバレッジの要求を満たせなかった実行、ヘルスチェックに失敗した実行は、それぞれの診断だけを報告します。
+
+```text
+[pbt] gave up after 101 discarded test cases (0 passed); last reason: assumption failed; sources: Assume at check_fails_test.go:146 (101 discards)
+[pbt] insufficient coverage:
+[pbt]   large: 0.0% of 100 cases, required 50.0%
+[pbt] health: HealthFilter: 629 of 729 cases were discarded; most by Assume at health_test.go:18 (629) (IgnoreHealth(HealthFilter) hides it)
+```
+
+これらの実行はどれも反例を見つけていないので、`CheckFails` は受け入れません。
+こうした診断そのものを検査するには、`pbt.TB` を実装するレコーダーを `Check` に渡してください。
+レコーダーの例は[12章](12-agents.md#失敗を調べる)にあります。
+
+結果が空でなくても、テストが通過するとは限りません。
+実行のエラーは、反例が見つかった場合も `tb` に届きます。
+たとえば、pbtがJSONの報告を書き込めない場合や、探索が失敗を1件見つけた後、2件目を見つける前に諦めた場合です。
+
+### 探索の設定とファイル
+
+テストがオプションを渡さなければ、探索は `Seed(1)` と、[オプションとフラグ](#オプションとフラグ)の表のデフォルトを使います。
+`CheckFails` は、`-pbt.seed`、`-pbt.checks`、`-pbt.startsize`、`-pbt.maxsize`、`-pbt.searchsteps`、`-pbt.budget`、`-pbt.failures`、`-pbt.coverage` のフラグを無視します。
+そのため、`go test` の実行全体に付けたフラグは、テストが検査する反例を変えません。
+オプションの `Seed`、`Checks`、`Sizes`、`SearchSteps`、`Budget`、`MaxFailures`、`CoverageGuided` はそのまま適用されます。
+縮小の時間、因果の分析、ヘルスチェック、詳細なログ、JSONの報告、観測記録は、`Check` と同じようにオプションとフラグに従います。
+
+`CheckFails` は反例を保存せず、保存したケースを読みもしないので、意図的に入れたバグは `testdata/pbt` にファイルを残しません。
+`TestdataDir`、`NoSave`、`NoReplay`、`ReplayFile`、`-pbt.nosave`、`-pbt.replay` は効果を持ちません。
+失敗したケースが再現することの確認と縮小は、これまでどおりメモリー上で再実行して行います。
+報告の `reproduce:` の行は、`-pbt.*` のフラグを付けずにテストを実行します。
+
+`Verbose` か `-pbt.v` を付けると、失敗を1件以上返した呼び出しは要約を1行ログに出します。
+2つのリストの要約は次のとおりです。
+
+```text
+[pbt] failed as expected after 3 passed checks (seed 0x1)
+[pbt] failed as expected with 2 failures after 6 passed checks (seed 0x1)
+```
+
 ## シード、保存したケース、再実行
 
 探索で失敗が見つかると、`reproduce:` の行に、同じシードでテストを再実行するコマンドが表示されます。
@@ -246,7 +353,7 @@ pbtは破棄された再実行をテストとして数えず、実行は通過�
 
 ## 機械可読の出力
 
-`ReportJSON(path)` か `-pbt.json=path` は、`Check` か `CheckExists` のたびにJSONを1行追記します。
+`ReportJSON(path)` か `-pbt.json=path` は、`Check`、`CheckFails`、`CheckExists` のたびにJSONを1行追記します。
 デフォルトの空のパスでは出力しません。
 親ディレクトリは先に作っておいてください。
 スキーマの名前は `go.ymotongpoo.com/pbt/report/v1` で、読む側は知らないフィールドを無視してください。
@@ -254,6 +361,7 @@ pbtは破棄された再実行をテストとして数えず、実行は通過�
 | フィールド | 内容 |
 | --- | --- |
 | `test`、`seed`、`kind`、`status`、`errors` | テスト名、16進数のシード、`check` か `exists`、結果、エラーメッセージ |
+| `expect` | `CheckFails` のすべての報告で `failure`。`Check` と `CheckExists` の報告にはない |
 | `checks_passed`、`rejected`、`discards` | 探索の件数。再実行と縮小は含まない。`rejected` は失敗した候補の数 |
 | `budget_exhausted`、`durations_seconds` | 時間で探索が終わったか。全体、探索、縮小の所要時間 |
 | `failures`、`witness` | `identity`、`headline`、`draws`、`saved_path`、`reproduce`、`messages`、`logs`、`panic`、`stateful` を持つケース |
@@ -264,6 +372,17 @@ pbtは破棄された再実行をテストとして数えず、実行は通過�
 取り出しの値は描画した文字列で、`ReportLimit` と `ReportDepth` に従います。
 有限でない数は、文字列の `NaN`、`+Inf`、`-Inf` で表します。
 文字列はHTML向けにエスケープしないので、`<nil>` や `&T{...}` はテキストの報告と同じ形で現れます。
+
+[`CheckFails`](#失敗を期待する) の報告は、`status` が何であっても `"expect": "failure"` を持ち、`kind` は `check` のままです。
+`Check` と `CheckExists` の報告にこのキーはなく、pbt v0.8.5以前の報告にもありません。
+`status` は、これまでどおりプロパティの実行の結果を記録します。
+プロパティが意図的に入れたバグを検出したときは `failed` で、どのケースも失敗しなかったときは `passed` です。
+このキーを持つ報告では、かわりに2つの配列を読んでください。
+`failures` が空でなければ、期待は満たされています。
+`errors` が空でなければ、pbtはその呼び出しを含むテストを失敗にしています。
+1つの報告で両方が成り立つこともあります。
+たとえば、探索が失敗を1件見つけた後、2件目を見つける前に諦めた場合です。
+退行を探すプログラムは、[12章の比較](12-agents.md#通過したままの変更を確かめる)のように、このキーを持つ報告を先に除きます。
 
 取り出しはそれぞれ `label`、`generator`、`value`、`depth`、`go`、`go_reason` を持ちます。
 `value` はケースの終わりの値を描画した文字列で、`ReportLimit` と `ReportDepth` に従います。
