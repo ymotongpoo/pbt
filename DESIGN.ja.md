@@ -48,6 +48,7 @@ pbtの列はv0.5.0の内容です。
 | 規格が定める文字列の形式の生成器 | × | × | △（`StringMatching`） | ○（メール、URL、ドメイン、IP、日付、正規表現） | × | ○（`format` パッケージ） |
 | 実行のヘルスチェック | × | × | × | ○ | ○ | ○（警告。`CheckHealth` で失敗にする） |
 | 1回の実行での複数の失敗 | × | × | × | ○ | ○（`failures(n)`） | ○（`MaxFailures`。`Signature` で原因に名前を付ける） |
+| 失敗の期待（`fails/1`、`expectFailure`） | ○（`fails/1`） | ○（`expectFailure`） | × | △（`Run` が失敗を `error` で返す） | △（`check` が反例を持つ `Report` を返す） | ○（`CheckFails`、v0.8.5の後。各反例の種類、メッセージ、名前を返す） |
 | 関数仕様の検査（`check_spec`） | ○ | × | × | × | × | △（panicしないこと等に限る） |
 | 失敗の保存と自動再実行 | △（プロセス内のみ） | ×（シードの再指定のみ） | ○ | ○（データベース） | ○（regressionsファイル、`EPHYRA_REPLAY`） | ○ |
 | カバレッジ誘導ファザーとの連携 | × | × | ○（`MakeFuzz`） | × | －（独自のカバレッジ誘導探索を持つ。下の行） | ×（対象外） |
@@ -178,7 +179,8 @@ v0.4.0では、HegelとHypothesisから4つの考え方を取り込み、ここ�
 
 `MaxFailures(n)` は失敗の後も実行を続け、識別子の異なる失敗を集めます。
 識別子は、アサーションの位置か、panicの型と位置です。
-デフォルトの1は従来の挙動を保ち、報告が1件であることを前提にしたexamplesの `internal/expect` もそのまま動きます。
+デフォルトの1は従来の挙動を保ちます。
+`CheckFails` もデフォルトでは失敗を1件返すので、反例が1件であることを前提にした、意図的なバグのテストはオプションなしで書けます。
 
 縮小器は選択肢を切り替えられるようになりました。
 `OneOf` の添字や、要素より前に引く長さのような、区間の最初の選択を下げると、その区間が使う選択の数が変わります。
@@ -300,6 +302,16 @@ ephyraのSTARTUP.mdに当たる章で、正しさの定義、オラクルの選�
 アサーションへの到達頻度は、既存の `Cover` と `CheckCoverage` で測れます。
 ガイドでは、エージェントが変異体に対してプロパティを実行し、オラクルが失敗を検出できるか確かめる手順を示します。
 
+この確認を実行するのが `CheckFails` です。
+v0.8.5までのガイドとexamplesは、レコーダーが受けた `TB.Errorf` の呼び出しを数えていました。
+この方法はカバレッジの不足、探索の断念、ヘルスチェックの失敗も受け入れてしまい、意図的なバグと無関係なpanicを区別できませんでした。
+`CheckFails` は反例を要求し、報告、メッセージ、名前、`FailureKind` を持つ `Failure` として返すので、テストは原因を検査できます。
+実行のエラーは、これまでどおり `TB` に届きます。
+検査する反例が変わらないように、探索は `Seed(1)` を使い、`-pbt.seed` や `-pbt.checks` のようなスイート全体の探索のフラグを無視します。
+意図的なバグは回帰ケースではないので、この実行は `testdata/pbt` を読み書きしません。
+この実行の報告は、`report/v1` の中ですべて `"expect": "failure"` を持ち、`kind` は `check` のままです。
+退行を探す読み手は、これらの報告を除きます。
+
 すべてのテストが通過したまま、試す範囲が狭まる変更があります。
 保存したケースを削除する変更や、生成器を狭める変更です。
 ガイドでは、こうした変更を、モジュールのツールではなく、`git`、`jq`、起点と変更後のレポートで確かめる手順を示します。
@@ -402,6 +414,9 @@ type Property func(*T)
 type TB interface { Helper(); Name() string; Logf(string, ...any); Errorf(string, ...any) } // *testing.T が満たす
 func Check(tb TB, prop Property, opts ...Option)
 func CheckExists(tb TB, prop Property, opts ...Option)   // ?EXISTS
+func CheckFails(tb TB, prop Property, opts ...Option) []Failure // fails/1。失敗しなければならないプロパティの、縮小した反例
+type Failure struct { Report string; Messages []string; Signature string; HasSignature bool; Kind FailureKind }
+type FailureKind int                                     // FailureAssertion、FailurePanic、FailurePrecondition、FailurePostcondition、FailureCommandPanic、FailureNoInterleaving、FailureDeadline
 func ForAll[A any](g Gen[A], body func(*T, A)) Property  // ForAll2、ForAll3 も
 func Conjunction(subs ...Named) Property                 // conjunction
 func Deadline(d time.Duration, prop Property) Property   // ?TIMEOUT。プロパティが戻った後に判定する。Timeout は非推奨の別名
@@ -729,7 +744,7 @@ Apache License 2.0は認識の対象です。
 | 報告の互換性 | コンソールの失敗報告の形式を保ち、`report/v1` にフィールドを追加する |
 | JSONのステートフルな失敗 | 失敗とコマンド履歴を構造化フィールドに記録する |
 | 保存済みのケース | 再実行の結果を報告し、再縮小せずにコーパスを残す |
-| 契約を検査せずに通過するプロパティ | `Cover` で到達頻度を測り、ガイドの手順に従って変異体でオラクルを検査する |
+| 契約を検査せずに通過するプロパティ | `Cover` で到達頻度を測る。オラクルは変異体に対して `CheckFails` で検査する。`CheckFails` は反例を要求し、その種類、メッセージ、名前を返し、探索のフラグと保存したケースを無視し、報告に `"expect": "failure"` を付ける |
 | 通過したままの変更の確認 | ガイドに `git`、`jq`、2つのレポートを使う手順を載せる。手順が使われるまで、コマンドもレポートの新しいフィールドも加えない |
 | 取り出しのGoの式 | JSONの報告のトップレベルの取り出しに `go` と `go_reason` を持たせ、`Draw` が返る時点で書く。対象は組み込みのスカラーとそれを要素とする名前のないコンテナ。保存ファイルは変えない。雛形の出力は作らない |
 | 保存済みのケースの破棄された再実行 | `HealthStale` が報告し、別のチェックは設けない。引数なしの `CheckHealth()` では警告のままにし、`saved_cases[].stale` は取り出しの比較のままにする |

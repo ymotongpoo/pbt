@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 
 	"go.ymotongpoo.com/pbt"
@@ -34,39 +33,47 @@ func notificationProperty(notify func(int, int) []int) pbt.Property {
 
 // snippet: end
 
-func TestNotificationOrders(t *testing.T) {
-	pbt.Check(t, notificationProperty(func(a, b int) []int { return []int{a, b} }))
-	pbt.Check(t, notificationProperty(func(a, b int) []int { return []int{b, a} }))
+// snippet: allowed-set-mutants
+func TestNotificationProperty(t *testing.T) {
+	inOrder := func(a, b int) []int { return []int{a, b} }
+	reversed := func(a, b int) []int { return []int{b, a} }
+	pbt.Check(t, notificationProperty(inOrder))
+	pbt.Check(t, notificationProperty(reversed))
+
+	twice := func(a, b int) []int { return []int{a, a} }
+	failures := pbt.CheckFails(t, notificationProperty(twice))
+	if len(failures) != 1 {
+		t.Fatalf("got %d failures, want 1", len(failures))
+	}
+	f := failures[0]
+	t.Logf("counterexample:\n%s", f.Report)
+	if f.Kind != pbt.FailureAssertion {
+		t.Errorf("kind = %v, want %v", f.Kind, pbt.FailureAssertion)
+	}
+	want := []string{"notified [1 1], want one of [[1 2] [2 1]]"}
+	if !slices.Equal(f.Messages, want) {
+		t.Errorf("messages = %q, want %q", f.Messages, want)
+	}
 }
 
-func TestNotificationPropertyCatchesDuplicate(t *testing.T) {
-	twice := func(a, b int) []int { return []int{a, a} }
-	report := failureReport(t, t.Name(), notificationProperty(twice), pbt.Seed(1), pbt.NoReplay())
-	mustContain(t, report, "[pbt] error: notified ", ", want one of ")
-}
+// snippet: end
 
 // snippet: check-mutant
-type mutantRecorder struct {
-	name string
-	errs []string
-}
-
-func (r *mutantRecorder) Helper()             {}
-func (r *mutantRecorder) Name() string        { return r.name }
-func (r *mutantRecorder) Logf(string, ...any) {}
-func (r *mutantRecorder) Errorf(format string, args ...any) {
-	r.errs = append(r.errs, fmt.Sprintf(format, args...))
-}
-
 func TestQueuePropertyCatchesLeak(t *testing.T) {
-	rec := &mutantRecorder{name: t.Name()}
-	pbt.Check(rec, queueProperty(func() ticketQueue {
+	failures := pbt.CheckFails(t, queueProperty(func() ticketQueue {
 		return &leakyQueue{Queue{open: map[int]bool{}}}
-	}), pbt.Seed(1), pbt.NoSave(), pbt.NoReplay())
-
-	want := "postcondition of open() failed: 1 open tickets, want 0"
-	if len(rec.errs) != 1 || !strings.Contains(rec.errs[0], want) {
-		t.Fatalf("expected %q, got %q", want, rec.errs)
+	}))
+	if len(failures) != 1 {
+		t.Fatalf("got %d failures, want 1", len(failures))
+	}
+	f := failures[0]
+	t.Logf("counterexample:\n%s", f.Report)
+	if f.Kind != pbt.FailurePostcondition {
+		t.Errorf("kind = %v, want %v", f.Kind, pbt.FailurePostcondition)
+	}
+	want := []string{"step 3: postcondition of open() failed: 1 open tickets, want 0"}
+	if !slices.Equal(f.Messages, want) {
+		t.Errorf("messages = %q, want %q", f.Messages, want)
 	}
 }
 
@@ -138,20 +145,34 @@ func offByOneReverse(xs []int) []int {
 	return ys
 }
 
+// errorRecorder is a pbt.TB that keeps the errors of a helper.
+type errorRecorder struct {
+	name string
+	errs []string
+}
+
+func (r *errorRecorder) Helper()             {}
+func (r *errorRecorder) Name() string        { return r.name }
+func (r *errorRecorder) Logf(string, ...any) {}
+func (r *errorRecorder) Errorf(format string, args ...any) {
+	r.errs = append(r.errs, fmt.Sprintf(format, args...))
+}
+
 func TestReverseOracleCatchesOffByOne(t *testing.T) {
-	prop := &mutantRecorder{name: t.Name()}
-	pbt.Check(prop, reverseTwiceProperty(offByOneReverse),
-		pbt.Seed(1), pbt.NoSave(), pbt.NoReplay())
+	want := []string{"reverse(reverse([1])) = [0]"}
 
-	reg := &mutantRecorder{name: t.Name()}
-	checkReverseTwice(reg, offByOneReverse, []int{1})
-
-	want := "reverse(reverse([1])) = [0]"
-	if len(reg.errs) != 1 || reg.errs[0] != want {
-		t.Fatalf("regression test: expected %q, got %q", want, reg.errs)
+	failures := pbt.CheckFails(t, reverseTwiceProperty(offByOneReverse))
+	if len(failures) != 1 {
+		t.Fatalf("got %d failures, want 1", len(failures))
 	}
-	if len(prop.errs) != 1 || !strings.Contains(prop.errs[0], want) {
-		t.Fatalf("property: expected %q, got %q", want, prop.errs)
+	if f := failures[0]; f.Kind != pbt.FailureAssertion || !slices.Equal(f.Messages, want) {
+		t.Errorf("property: kind = %v, messages = %q, want %q", f.Kind, f.Messages, want)
+	}
+
+	rec := &errorRecorder{name: t.Name()}
+	checkReverseTwice(rec, offByOneReverse, []int{1})
+	if !slices.Equal(rec.errs, want) {
+		t.Errorf("regression test: errors = %q, want %q", rec.errs, want)
 	}
 }
 
@@ -160,17 +181,17 @@ func TestReverseOracleCatchesOffByOne(t *testing.T) {
 func TestReverseLiteralFromJSONReport(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "report.jsonl")
 	// snippet: draw-go-expression
-	pbt.Check(&mutantRecorder{name: t.Name()}, reverseTwiceProperty(offByOneReverse),
-		pbt.Seed(1), pbt.NoSave(), pbt.NoReplay(), pbt.ReportJSON(path))
+	failures := pbt.CheckFails(t, reverseTwiceProperty(offByOneReverse), pbt.ReportJSON(path))
 	// snippet: end
 	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var run struct {
+		Expect   string
 		Failures []struct{ Draws []json.RawMessage }
 	}
-	if err := json.Unmarshal(data, &run); err != nil || len(run.Failures) != 1 {
+	if err := json.Unmarshal(data, &run); err != nil || len(failures) != 1 || len(run.Failures) != 1 || run.Expect != "failure" {
 		t.Fatalf("unexpected report %s: %v", data, err)
 	}
 	var draws []string

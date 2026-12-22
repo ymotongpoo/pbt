@@ -1,5 +1,5 @@
 # Testing a project with an agent
-<!-- summary: A workflow for coding agents: derive properties from the project's contract, choose an oracle, consider eight laws at boundaries, build generators, inspect distributions, catch planted bugs, run longer searches, replay and triage failures, report bugs with evidence, and review changes that still pass. -->
+<!-- summary: A workflow for coding agents: derive properties from the project's contract, choose an oracle, consider eight laws at boundaries, build generators, inspect distributions, catch planted bugs with CheckFails, run longer searches, replay and triage failures, report bugs with evidence, and review changes that still pass. -->
 
 Start with a small set of properties whose failures would matter to the project. Keep each property, its source of expected behaviour, and its results together. A useful result is a reproducible disagreement with the project's contract, supported by a test that preserves the evidence.
 
@@ -117,13 +117,17 @@ Measure the distribution with [Classify, Cover and CheckCoverage](02-distributio
 
 Before trusting a pass, plant a bug and confirm that the property fails for the expected reason. Pass the implementation as a parameter, as [`queueProperty(newQueue)`](05-stateful.md#reading-a-failure) does. Keep the bug in test code. The leaky queue is a mutant that wraps the real queue and changes only how it closes a ticket. Try at least one mutant per oracle. A passing property is weak evidence until you show that its oracle can catch a bug.
 
-For the [notification property](#check-an-allowed-set), a mutant that reverses the delivery order must pass. A mutant that notifies `a` twice and skips `b` must fail.
+Keep the check in the suite with [`CheckFails`](04-properties.md#expecting-a-failure). It fails the test when no case fails. Otherwise it returns the shrunk counterexamples and reports no error for them. It saves nothing under `testdata/pbt`, and it ignores `-pbt.seed` and the other search flags. The test therefore asserts on the same counterexample in every run of the suite.
 
-Keep the check in the suite with a recorder that implements `pbt.TB`. Run the mutant through it and assert that it captured the expected failure. `NoSave` keeps the planted failure out of `testdata/pbt`.
+Any failing case meets the expectation of `CheckFails`, including a panic in the mutant or in the test code. Check the `Kind` of the failure and its messages, so that the test passes only for the cause that you planted. For the leaky queue, that cause is the postcondition of `open`:
 
 <!-- snippet: agents_test.go#check-mutant -->
 
-If an assertion runs only when a condition holds, record that condition with `Cover` before the branch, on every case. Set a positive minimum share and enable `CheckCoverage` so that a run fails if the assertion never runs. See [Checking coverage](02-distribution.md#checking-coverage).
+Test both sides of an oracle that allows several outcomes. For the [notification property](#check-an-allowed-set), a mutant that reverses the delivery order must pass, because the contract allows either order. A mutant that notifies `a` twice and skips `b` must fail. A property that required `[a, b]` would reject the first mutant. A property that only counted the notifications would accept the second. `Check` runs the mutants that must pass, and `CheckFails` runs the duplicate:
+
+<!-- snippet: agents_test.go#allowed-set-mutants -->
+
+If an assertion runs only when a condition holds, record that condition with `Cover` before the branch, on every case. Set a positive minimum share and enable `CheckCoverage` so that a run fails if the assertion never runs. See [Checking coverage](02-distribution.md#checking-coverage). A coverage shortfall is an error of the run and not a counterexample, so [`CheckFails` rejects it](04-properties.md#when-no-case-fails). Keep a test that asserts on a shortfall apart from the tests of planted bugs.
 
 Keep the oracle independent. Computing the expected value with the same algorithm can repeat the implementation's mistakes. Use one of the independent checks in [Choose an oracle](#choose-an-oracle).
 
@@ -160,11 +164,11 @@ Add the minimal input to an ordinary regression test when that makes the defect 
 
 <!-- snippet: agents_test.go#shared-oracle -->
 
-Copy the literal from `failures[].draws[].go` in the JSON report of the run that first found the failure. Confirm that the regression test fails against the unchanged code. The suite keeps that check with the recorder from [Check that the property can fail](#check-that-the-property-can-fail). It runs the property and the regression test against a reverse with an off-by-one loop and asserts that both report the same message:
+Copy the literal from `failures[].draws[].go` in the JSON report of the run that first found the failure. Confirm that the regression test fails against the unchanged code. The suite keeps that check against a reverse with an off-by-one loop. `CheckFails` runs the property. The regression test calls the helper directly, without a property run, so the suite passes it a recorder that implements `pbt.TB`. Both must report the same message:
 
 <!-- snippet: agents_test.go#shared-oracle-mutant -->
 
-The suite also runs that property with `ReportJSON`:
+The suite also runs that property with `ReportJSON`. The report of a `CheckFails` call has `"expect": "failure"`, and its `failures` hold the same draws as a report of `Check`:
 
 <!-- snippet: agents_test.go#draw-go-expression -->
 
@@ -273,7 +277,8 @@ done
 These three steps do not depend on the seed. The last step compares the reports of the merge base with the reports of the change. Save this program as `pbt-compare.jq` in the module root:
 
 ```jq
-def by_test: group_by(.test) | map({key: .[0].test, value: .}) | from_entries;
+def expected: .expect == "failure";
+def by_test: map(select(expected | not)) | group_by(.test) | map({key: .[0].test, value: .}) | from_entries;
 def compare($t; $x; $y):
   (($x.saved_cases[] | select(.status == "passes") | .path) as $p
     | ($y.saved_cases | map(select(.path == $p)) | first) as $now
@@ -303,10 +308,11 @@ def compare($t; $x; $y):
        end
    end);
 ($base | by_test) as $b | ($head | by_test) as $h
-| $b | keys[] as $t
-| ($b[$t] | length) as $n
-| if $h[$t] == null then "\($t): not run in head"
-  elif ($h[$t] | length) != $n then "\($t): \($n) reports in base, \($h[$t] | length) in head; not compared"
+| ($base | map(.test) | unique)[] as $t
+| ($b[$t] // [] | length) as $n
+| ($h[$t] // [] | length) as $m
+| if ($head | any(.test == $t) | not) then "\($t): not run in head"
+  elif $m != $n then "\($t): \($n) reports in base, \($m) in head; not compared"
   else range($n) as $i
     | compare(if $n > 1 then "\($t)#\($i + 1)" else $t end; $b[$t][$i]; $h[$t][$i])
   end
@@ -333,7 +339,9 @@ base_reports && for f in "$reports"/base/*.jsonl; do
 done
 ```
 
-The program matches reports by test name. When several `Check` calls share a name, it matches them in order and numbers them, as in `TestQueue#2`; when the base and the change have a different number of them, it does not compare them. A saved case that is no longer replayed, or that no longer passes, is a fact for any seed. The other lines need two passing reports with the same seed and the same number of cases, not ended by `Budget` and not from a targeted search. Otherwise the program says which of these differ. A report that fails in both runs, such as a test that runs a planted bug, is not compared.
+The program matches reports by test name. When several `Check` calls share a name, it matches them in order and numbers them, as in `TestQueue#2`; when the base and the change have a different number of them, it does not compare them. A saved case that is no longer replayed, or that no longer passes, is a fact for any seed. The other lines need two passing reports with the same seed and the same number of cases, not ended by `Budget` and not from a targeted search. Otherwise the program says which of these differ. A report that fails in both runs is not compared.
+
+The program leaves out every report with `"expect": "failure"` before it groups the reports by test name. A `CheckFails` call has the status `failed` when it works, so its report must not look like a regression, and it must not shift the numbers of the other reports of its test. A report without the field counts as a report of `Check`. Reports from pbt v0.8.5 and earlier and planted bugs that run through a recorder are in this group, and the program compares them as before. A `CheckFails` call that no longer finds its bug fails its test, and `run_reports` prints the `go test failed` line of the package. When a change moves a planted bug from a recorder to `CheckFails`, the test has fewer unmarked reports in the head. The program then prints the two counts and compares none of the reports of that test. For a test that has only marked reports, the program checks one thing: a test that ran in the base and writes no report in the head is `not run in head`.
 
 Treat the other lines as observations, not verdicts. Each one can appear when behaviour did not change. An edit that changes how many random values a case uses, such as a new draw or a `Filter`, pairs the cases of the two runs differently. An edit that keeps the distribution, such as reordering the alternatives of `OneOf`, still changes the values that the same choices produce. Check each observation against the diff. The program does not report changes in counts, because two runs of 100 cases cannot separate a real drop from chance; use `Cover` with `CheckCoverage` for a share that matters. It does not report a removed `Cover`, because a `Cover` that only some cases reach is missing from a run where no case reaches it; read the diff of the test instead. Leave out properties that use `CoverageGuided` and labels computed from a parallel execution, because they vary under the same seed.
 
