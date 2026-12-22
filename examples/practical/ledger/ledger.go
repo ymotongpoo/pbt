@@ -12,8 +12,8 @@ package ledger
 
 import (
 	"errors"
-	"runtime"
 	"sync"
+	"time"
 )
 
 var (
@@ -40,9 +40,15 @@ type Options struct {
 	AllowOverdraft bool
 	// TwoPhase checks the balance and moves the money in two separate
 	// critical sections. Two concurrent transfers from one account can then
-	// both pass the check, and the account goes negative.
+	// both pass the check, and the account goes negative. The transfer
+	// sleeps between the two sections, so a test that runs it in a
+	// testing/synctest bubble controls when the money moves.
 	TwoPhase bool
 }
+
+// twoPhaseGap is how long a two-phase transfer waits between its check and
+// its write. It stands for slow work, such as a call to another service.
+const twoPhaseGap = time.Millisecond
 
 // Ledger holds the balances of a fixed set of accounts, in cents.
 type Ledger struct {
@@ -85,7 +91,7 @@ func (l *Ledger) Transfer(from, to string, amount int) error {
 		// concurrent transfer from the same account can pass its own check
 		// before this one moves the money.
 		l.mu.Unlock()
-		runtime.Gosched()
+		time.Sleep(twoPhaseGap)
 		l.mu.Lock()
 		fromBal, toBal = l.balances[from], l.balances[to]
 	}
