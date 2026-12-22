@@ -8,6 +8,13 @@ name: pr-gate
 # a pull request from a fork. The job checks out the base branch only and
 # reads the description from the event, so it never runs code from the
 # pull request. Keep it that way.
+#
+# GitHub blocks pull_request_target in public repositories by default.
+# The repository Actions policy "Allow pr-gate on pull_request_target"
+# (id 37909, under Settings > Actions > Policies) allows it and
+# workflow_dispatch for this file only. When the policy blocks a run,
+# the run ends in startup_failure with no jobs. If you rename this file,
+# change the workflow path of the policy too.
 
 on:
   pull_request_target:
