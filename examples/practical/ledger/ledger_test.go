@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"testing/synctest"
 
 	"go.ymotongpoo.com/pbt"
 )
@@ -206,15 +207,25 @@ func TestLedgerParallel(t *testing.T) {
 // Two concurrent transfers from the same account both pass the balance
 // check of the two-phase ledger. Both then succeed, which no sequential
 // order of the model allows, since the second must have been refused.
+//
+// The seed fixes the programs but not the schedule of the goroutines, so
+// the property runs in a synctest bubble. There the sleep between the check
+// and the write ends only when every other goroutine of the bubble is
+// blocked too: the other branch has reached its own sleep or its end. The
+// first transfers that pass the check in each branch therefore overlap on
+// every run.
+//
+// Few programs hold two transfers that compete for the same money. The
+// search stops at the first one, so the number of checks is only an upper
+// bound, and an empty prefix leaves the opening balances to the branches.
 func TestOverdraftRaceIsCaught(t *testing.T) {
-	failures := pbt.CheckFails(t, func(t *pbt.T) {
-		h := &harness{}
-		prog := pbt.ParallelCommands(h.reset, h.commands, pbt.Branches(2, 3)).Draw(t, "cmds")
-		for range 5 {
-			h.ledger = newLedger(Options{TwoPhase: true})
-			prog.RunParallel(t)
-		}
-	}, pbt.Seed(1), pbt.Checks(300))
+	var failures []pbt.Failure
+	synctest.Test(t, func(t *testing.T) {
+		failures = pbt.CheckFails(t, func(t *pbt.T) {
+			h := &harness{ledger: newLedger(Options{TwoPhase: true})}
+			pbt.ParallelCommands(h.reset, h.commands, pbt.Length(0, 0), pbt.Branches(2, 3)).Draw(t, "cmds").RunParallel(t)
+		}, pbt.Seed(1), pbt.Checks(5000))
+	})
 	if len(failures) != 1 {
 		t.Fatalf("got %d failures, want 1", len(failures))
 	}

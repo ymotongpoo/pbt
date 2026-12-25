@@ -81,8 +81,8 @@ demonstrates that search with an instrumented header recognizer.
 - **One struct for the system and the model.** Each test keeps both in a
   `harness` struct and writes the commands as closures over it, with a
   `reset` method as the `init` of `pbt.Commands`. The same program can then
-  run against a fresh system several times, as the parallel tests do by
-  replacing the system between runs.
+  run against a fresh system several times, as the test of the racy HTTP
+  server does by replacing the system between runs.
 - **Fake time.** `internal/clock` is a clock that moves only when a command
   says so. The system takes `clock.Now` as its time source, and the model
   keeps the elapsed time as a number, so a lease expires or a session times
@@ -99,6 +99,13 @@ demonstrates that search with an instrumented header recognizer.
 - **Bounded interleavings.** The HTTP and ledger tests use two parallel
   branches with at most three commands each. Generation checks every
   interleaving, so shorter branches reduce the cost of replaying the model.
+- **An overlap that the test forces.** A seed fixes the generated program
+  but not the order in which goroutines run, so a race may stay hidden in
+  some runs. The two-phase transfer of `ledger` sleeps between its check and
+  its write, and the test runs it in a `testing/synctest` bubble. The fake
+  clock moves only when both branches are blocked, so the first transfers
+  that pass the check in each branch always overlap. The order of the later
+  steps still depends on the scheduler. The sleep costs no real time.
 - **Expiry boundaries.** `sessions` uses `pbt.DurationRange(lo, hi)` for
   waits, with inclusive bounds that separate active and expired states.
   Waits can stop one nanosecond before expiry or reach the deadline exactly.
