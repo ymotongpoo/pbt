@@ -59,12 +59,18 @@ rapid and pbt differ in three ways that a CI job can depend on.
   at least one valid check passed. Its shrinking stops at the earlier of
   its shrink-time limit and 10 seconds before the deadline, checked
   between shrink steps. pbt does not shorten its search as the deadline
-  approaches. When Go's timeout comes first, it ends the test, and the
-  `Check` that was running can lose its final report. Bound the search with
-  `-pbt.budget` or `pbt.Budget(d)`, which pbt checks between cases, and
-  leave room in `-timeout` for the replay of saved cases, a case that is
-  running, and shrinking, which `-pbt.shrinktime` bounds for each
-  failure (30 seconds by default).
+  approaches, so the number of checks does not depend on the load of the
+  machine. It caps the work after the search: when it has a failing case,
+  it computes a cap, the deadline minus a reserve of a tenth of the time
+  that is left (at least 1 second, at most 10 seconds). Shrinking and
+  the causality analysis start no execution after the cap, and pbt
+  saves and reports the case it has, with a `HealthShrink` note that names
+  the deadline. pbt cannot stop a case that is running: when the search,
+  the replay of saved cases or a single case is still running at the
+  deadline, Go's timeout ends the test and the `Check` loses its report.
+  Bound the search with `-pbt.budget` or `pbt.Budget(d)`, which pbt checks
+  between cases, and leave room in `-timeout` for shrinking, which
+  `-pbt.shrinktime` bounds for each failure (30 seconds by default).
 
 ## Generators
 

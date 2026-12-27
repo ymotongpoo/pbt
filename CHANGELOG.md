@@ -33,6 +33,27 @@ minor version may change the API.
   `Length` affects coverage and why the fixed commands remain after
   shrinking (#30).
 
+### Changed
+
+- `Check` and `CheckFails` keep a counterexample when the deadline of
+  `go test -timeout` nears. Until now the timeout panic could arrive while
+  pbt shrank a failure, and the report, the saved case and the JSON line
+  were lost. When the `TB` has a method `Deadline() (time.Time, bool)`, as
+  `*testing.T` has, pbt computes a cap once it has the first failing case:
+  the deadline minus a reserve of a tenth of the time that is left, at
+  least 1 second and at most 10 seconds. Shrinking tries no candidate
+  after the cap, also under `MaxFailures`, where every failure shares the
+  cap. pbt then saves and reports the case found so far, and the
+  `HealthShrink` note reads `shrinking stopped after N steps: the test
+  deadline is near; raise go test -timeout to leave time for shrinking`.
+  The analysis of `Causality` stops at the cap too and reports `skipped:
+  the test deadline is near`. `CheckExists` shrinks its witness against
+  the same cap, so a witness can be less shrunk than before; the test
+  still passes, and no note is added. The search does not end early, and a
+  single case that runs longer than the reserve still meets the timeout
+  panic. A `TB` without the method, a run with `-timeout=0` and a test
+  inside a `testing/synctest` bubble behave as before (#18).
+
 ## 0.8.5 - 2026-12-21
 
 ### Fixed
