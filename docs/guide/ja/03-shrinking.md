@@ -190,3 +190,21 @@ PropErの `sampleshrink` と同じです。
 時間の上限は失敗1件あたり30秒で、`ShrinkTime` か `-pbt.shrinktime` で変えられます。
 縮小は、この時間の上限か、固定された200,000ステップの上限で止まることがあります。
 その場合、もっと小さなケースが存在するかもしれないので、報告に `HealthShrink` の注記が付きます。
+
+テストの期限が3つ目の上限です。
+`go test -timeout` はテストのバイナリをpanicで終わらせるので、その時点でまだ縮小している `Check` は、報告と保存するケースを失います。
+そこで `Check` は `*testing.T` の期限を読み、最初の失敗するケースを得た時点で、期限から予備の時間を引いた打ち切り時刻を計算します。
+予備の時間は残り時間の10分の1で、最短1秒、最長10秒です。
+打ち切り時刻を過ぎると、縮小は候補を試しません。
+`Check` はその時点のケースを保存して報告し、注記に理由を書きます。
+
+```text
+[pbt] health: HealthShrink: shrinking stopped after 0 steps: the test deadline is near; raise go test -timeout to leave time for shrinking (IgnoreHealth(HealthShrink) hides it)
+```
+
+`ShrinkTime` を変えてもこの打ち切り時刻は動きません。
+動かすには `-timeout` を長くします。
+打ち切り時刻は保証ではありません。
+pbtは候補ごとにその前で時刻を確かめるだけで、実行中のケースは止められないので、1つのケースが予備の時間より長くかかれば、タイムアウトのpanicに達します。
+`-timeout=0` の実行には期限がないので、打ち切り時刻もありません。
+`testing/synctest` のバブルの中のテストも同じです。

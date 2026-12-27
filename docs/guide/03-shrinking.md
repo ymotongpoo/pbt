@@ -118,3 +118,11 @@ Before shrinking, `Check` replays the failing case once with the same choices. A
 ## What shrinking will not do
 
 The shrinker reaches a local minimum, not always the global one: it only accepts candidates that are simpler by its own measure, so a smaller case that needs a larger intermediate step stays out of reach. `LetShrink` and `ShrinkTo` exist for the cases where the structure of a value hides the simpler form. The size parameter stays fixed while a case shrinks, and the time budget is 30 seconds per failure; `ShrinkTime` or `-pbt.shrinktime` change it. Shrinking can stop at the budget or at its fixed limit of 200,000 steps. The report then carries a `HealthShrink` note, because a smaller case may exist.
+
+The deadline of the test is a third limit. `go test -timeout` ends the test binary with a panic, and a `Check` that is still shrinking at that moment would lose its report and its saved case. So `Check` reads the deadline of the `*testing.T` and computes a cap when it has the first failing case: the deadline minus a reserve. The reserve is a tenth of the time that is left, at least 1 second and at most 10 seconds. Shrinking tries no candidate after the cap. `Check` then saves and reports the case it has, and the note names the reason:
+
+```text
+[pbt] health: HealthShrink: shrinking stopped after 0 steps: the test deadline is near; raise go test -timeout to leave time for shrinking (IgnoreHealth(HealthShrink) hides it)
+```
+
+`ShrinkTime` does not move this cap; a longer `-timeout` does. The cap is not a guarantee. pbt tests it before each candidate and cannot stop a case that is running, so a single case that takes longer than the reserve still meets the timeout panic. A run with `-timeout=0` has no deadline and no cap, and neither has a test inside a `testing/synctest` bubble.
