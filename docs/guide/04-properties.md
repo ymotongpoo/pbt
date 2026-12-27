@@ -13,7 +13,7 @@ Most settings have a flag for the whole `go test` run and an option for one `Che
 | `-pbt.seed` | `Seed(s)` | random | seed of the run, printed in every report |
 | `-pbt.startsize`, `-pbt.maxsize` | `Sizes(start, max)` | 1, 42 | size of the first case and the size the cases grow to |
 | `-pbt.budget` | `Budget(d)` | 0 (unlimited) | elapsed time allowed for search, excluding replay and shrinking |
-| `-pbt.shrinktime` | `ShrinkTime(d)` | 30s | time budget for shrinking one failure |
+| `-pbt.shrinktime` | `ShrinkTime(d)` | 30s | time budget for shrinking one failure; the deadline of `go test -timeout` can end a shrink earlier |
 | `-pbt.failures` | `MaxFailures(n)` | 1 | distinct failures to collect, shrink and report |
 | `-pbt.causality` | `Causality(n)` | 0 (off) | continuations per prefix to locate a possible cause in a sequential program (chapter 5) |
 | `-pbt.coverage` | `CoverageGuided()` | false | use live block coverage to guide search (chapter 8) |
@@ -49,6 +49,8 @@ go test -count=1 -run '^TestQueue$' -pbt.checks=1000000 -pbt.budget=30s
 ```
 
 A running case finishes before the budget takes effect. Use `go test -timeout` for a property that can hang. Replay and shrinking fall outside this budget; `ShrinkTime` separately bounds shrinking each failure or witness.
+
+The search never ends early because of the deadline that `go test -timeout` sets: the number of checks would then depend on the load of the machine. Only the work after the search gives way. Shrinking and the analysis of `Causality` stop at a cap shortly before the deadline, so that pbt can save and report the case it has found; [chapter 3](03-shrinking.md#what-shrinking-will-not-do) gives the rule. To bound the search itself, use `Budget`.
 
 A `Check` can pass with fewer than `Checks` cases when time runs out. Collected failures still fail, shrink and appear in the report. Enabled health checks and `CheckCoverage` can also fail the run; an undecided coverage requirement remains a failure. `CheckExists` fails if it finds no witness.
 
@@ -120,7 +122,7 @@ A run normally stops at the first failure, shrinks it and reports it. A function
 [pbt] reproduce: go test -run '^TestPort$' -pbt.seed=0x1 -pbt.failures=2
 ```
 
-By default, two failures are different when they fail at different lines, or panic with different types or at different places. That is the same identity that keeps a shrink on one bug (chapter 3). A failure that the shrinker meets on the way, failing in a new way, becomes one of the `n` as well. Each failure gets the full `ShrinkTime` budget. The second minimum, 7000, is a local one. The true boundary is 6554, but the path to it needs a larger digit in a later place, and the shrinker does not try that. Saved failures replay together, and a run that replays a failing saved case does not search for more. `CheckExists` ignores the option.
+By default, two failures are different when they fail at different lines, or panic with different types or at different places. That is the same identity that keeps a shrink on one bug (chapter 3). A failure that the shrinker meets on the way, failing in a new way, becomes one of the `n` as well. Each failure gets the full `ShrinkTime` budget, and all of them share the one cap before the test deadline: a failure whose shrink starts after the cap is saved and reported as found. The second minimum, 7000, is a local one. The true boundary is 6554, but the path to it needs a larger digit in a later place, and the shrinker does not try that. Saved failures replay together, and a run that replays a failing saved case does not search for more. `CheckExists` ignores the option.
 
 When several causes share one assertion, call `t.Signature` with a stable name for each cause. `MaxFailures` then collects the names separately, even though every failure reaches the same line. The [named port example in chapter 3](03-shrinking.md#the-failure-stays-the-same) separates an invalid port that the parser accepts from a valid port that it rejects.
 

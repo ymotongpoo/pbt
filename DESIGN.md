@@ -234,6 +234,32 @@ a `HealthFlaky` note, and is still shrunk and saved, since a race in a
 parallel test is flaky by nature. A shrink stopped by its budget gets a
 `HealthShrink` note.
 
+The deadline of the test stops a shrink too. `go test -timeout` ends the
+test binary with a panic, and a `Check` that is shrinking at that moment
+loses its report, its saved case and its JSON line. `Check` and
+`CheckExists` read the deadline through a type assertion on the TB of the
+caller, since a `Deadline` method on `TB` would break custom TBs, and
+before `ReportJSON` or `Observations` wrap that TB. When the run has its
+first failing case or its witness, it computes one cap: the deadline minus
+a reserve of `clamp(left / 10, 1s, 10s)`, where `left` is the time to the
+deadline. Saving and reporting a case of a million choices takes 0.3
+seconds, a third of the floor; the share of a tenth gives a long run room
+for a candidate that takes seconds; the ceiling is the fixed reserve of
+rapid. Every shrink ends at `min(now + ShrinkTime, cap)`, every identity
+under `MaxFailures` shares the cap, and the causality analysis tests it
+before each prefix. The stability replay always runs, because
+`HealthFlaky` and the reported case depend on it. The `HealthShrink` note
+names the deadline as the reason, and the JSON report gets no new field.
+The cap is not a guarantee: pbt tests it before each candidate and cannot
+stop a running case. The search never ends early because of the deadline,
+as rapid's does: the number of checks would depend on the load of the
+machine, and `Budget` already serves a time-boxed run. Saving the unshrunk
+case before the shrink and replacing it later stays out as well: a file
+name is the hash of the case, so replacing breaks the mapping, a second
+file replays twice, and the write is not atomic. A `Deadline` that panics
+counts as no deadline, because that of `*testing.T` panics inside a
+`testing/synctest` bubble.
+
 `MaxFailures(n)` keeps a run going after a failure and collects failures
 whose identity, the site of the assertion or the type and site of the
 panic, differs. The default of 1 keeps the earlier behavior. `CheckFails`
@@ -892,8 +918,8 @@ the module path to `go.ymotongpoo.com/pbt/v2`.
 ## Decisions
 
 The first eight decisions date from 2026-10-31, the next five from
-2026-11-24, the next five from 2026-11-25, the next four from 2026-12-04
-and the last three from 2026-12-05.
+2026-11-24, the next five from 2026-11-25, the next four from 2026-12-04,
+the next three from 2026-12-05 and the last one from 2026-12-27.
 
 | Item | Decision |
 | --- | --- |
@@ -922,6 +948,7 @@ and the last three from 2026-12-05.
 | Reviewing a change that still passes | A recipe in the guide with `git`, `jq` and two reports; no command or new report fields until the recipe has been used |
 | Go expressions of draws | `go` and `go_reason` on top-level draws in JSON reports, written when `Draw` returns; predeclared scalars and unnamed containers of them; saved files unchanged; no scaffold exporter |
 | Discarded replay of a saved case | `HealthStale` reports it; no separate check. `CheckHealth()` without arguments leaves it a warning, and `saved_cases[].stale` stays the comparison of the draws |
+| The test deadline | Shrinking and the causality analysis stop at one cap for each run, the deadline of the TB minus `clamp(left / 10, 1s, 10s)`, and the case found so far is saved and reported with a `HealthShrink` note. The search does not end early, the unshrunk case is not saved before the shrink, and `report/v1` gets no field |
 
 Two items from the review before v0.1.0 stay open.
 

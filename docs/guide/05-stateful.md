@@ -149,6 +149,15 @@ Analysis costs at most `16*n` extra property executions, beyond the usual stabil
 
 The analysis applies to sequential `Commands` programs, including `fsm.Commands`. It skips parallel programs because generation order is not execution order. It also skips a failure that the stability replay cannot reproduce. `MaxFailures` analyzes only the first failure; `CheckExists` ignores the option. For a saved case, pbt analyzes the replayed program, since the original unshrunk program is unavailable.
 
+The analysis also gives way to the deadline of the test. pbt tests the cap before the deadline, which [chapter 3](03-shrinking.md#what-shrinking-will-not-do) describes, before each prefix. Once the cap has passed, it drops the rates measured so far, since a partial table could point at the wrong step, and the report says:
+
+```text
+[pbt] causality (32 continuations per prefix, seed 0x1):
+[pbt]   skipped: the test deadline is near
+```
+
+One prefix runs `n` continuations and can pass the cap, as one shrink candidate can. Raise `go test -timeout` or lower `n` to get the analysis.
+
 A rise identifies a candidate cause, not proof. Sampling noise can hide a rise, rates can fall again, and a long trace may leave only a range of candidate steps.
 
 ## Writing good models

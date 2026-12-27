@@ -9,7 +9,8 @@ import (
 )
 
 // collectFailure preserves discovery order and never replaces a failure being
-// shrunk. Each identity gets its own shrink budget.
+// shrunk. Each identity gets its own shrink budget; all of them share the
+// one cap before the deadline of the test.
 func (r *runner) collectFailure(t *T) {
 	if r.exists || r.cfg.maxFailures <= 1 || !t.failed || t.discarded {
 		return
