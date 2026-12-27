@@ -135,7 +135,9 @@ func Sizes(start, max int) Option {
 }
 
 // ShrinkTime sets the time budget for shrinking each failing test case.
-// With MaxFailures, each distinct failure gets this full budget.
+// With MaxFailures, each distinct failure gets this full budget. When tb has
+// a deadline, as a *testing.T has under go test -timeout, shrinking also
+// stops at a cap shortly before that deadline; see [Check].
 func ShrinkTime(d time.Duration) Option { return func(c *config) { c.shrinkTime = d } }
 
 // NoSave keeps Check from writing failing test cases under testdata/pbt.
@@ -285,10 +287,25 @@ func newConfig(opts []Option) (config, error) {
 // configured number of cases with sizes growing from the start size to the
 // maximum. On failure it shrinks the input, saves it, and reports every
 // value the property drew together with the command to reproduce the run.
+//
+// When tb has a method Deadline() (time.Time, bool), as *testing.T has, and
+// it reports a deadline, the one that go test -timeout sets, Check keeps
+// the end of that time for saving and reporting. It computes a cap once,
+// when it has the first failing case: the deadline minus a reserve of a
+// tenth of the time that is left, at least 1 second and at most 10 seconds.
+// Shrinking stops at the cap or at its ShrinkTime, whichever comes first,
+// and the case found so far is saved and reported with a HealthShrink note.
+// A [Causality] analysis stops at the cap too. The search never ends early
+// because of the deadline; [Budget] bounds it. Check tests the cap before
+// each shrink candidate and cannot stop a running case, so a single case
+// that runs longer than the reserve still meets the timeout of go test.
+// Inside a testing/synctest bubble a *testing.T has no deadline to report,
+// and Check applies no cap.
 func Check(tb TB, prop Property, opts ...Option) {
 	tb.Helper()
 	cfg, err := newConfig(opts)
 	r := &runner{tb: tb, prop: prop, cfg: cfg, health: newHealthStats()}
+	r.deadline, r.hasDeadline = testDeadline(tb)
 	if cfg.reportJSON != "" || cfg.observe != "" {
 		r.startOutput()
 		tb = r.tb
@@ -358,12 +375,15 @@ func MakeCheck(prop Property, opts ...Option) func(*testing.T) {
 // that passes is the witness, which CheckExists shrinks and logs. The test
 // fails when no witness turns up within the number of checks, or within the
 // search steps when the property guides the search with Maximize or
-// Minimize. Nothing is saved under testdata/pbt.
+// Minimize. Nothing is saved under testdata/pbt. The shrink of the witness
+// stops at the cap that [Check] describes when tb has a deadline; the test
+// still passes, with the witness found so far.
 func CheckExists(tb TB, prop Property, opts ...Option) {
 	tb.Helper()
 	cfg, err := newConfig(append(append([]Option(nil), opts...), MaxFailures(1), Causality(0)))
 	// Existential candidates intentionally omit health checks.
 	r := &runner{tb: tb, prop: prop, cfg: cfg, exists: true}
+	r.deadline, r.hasDeadline = testDeadline(tb)
 	if cfg.reportJSON != "" || cfg.observe != "" {
 		r.startOutput()
 		tb = r.tb
@@ -384,6 +404,7 @@ func CheckExists(tb TB, prop Property, opts ...Option) {
 		tb.Errorf("[pbt] no witness found in %d cases (seed 0x%x)", tried, cfg.seed)
 		return
 	}
+	r.setShrinkCap()
 	minimal, steps := r.shrink(witness)
 	if r.output != nil {
 		w := r.caseReport(minimal, "witness found")
@@ -409,6 +430,64 @@ type runner struct {
 	objectives  []objective // objectives in order of first appearance
 
 	coverageRead func() float64 // nil uses testing.Coverage; tests may inject a reader
+
+	deadline    time.Time // deadline of the caller's TB, read before any wrapping
+	hasDeadline bool
+	shrinkCap   time.Time // end of shrinking and causality analysis; see setShrinkCap
+	hasCap      bool
+	capSet      bool
+}
+
+// The reserve before the test deadline that is kept for saving and
+// reporting: a share of the time left, between a floor and a ceiling. pbt
+// saves and reports a case of a million choices in about 0.3 s; the rest of
+// the floor covers a candidate that is running when the cap arrives and
+// OnFail callbacks. The ceiling is rapid's fixed reserve.
+const (
+	deadlineReserveShare = 10
+	deadlineReserveMin   = time.Second
+	deadlineReserveMax   = 10 * time.Second
+)
+
+// testDeadline reads the deadline of the TB that the caller passed. TB has
+// no Deadline method, so that custom TBs keep working, and outputTB hides
+// the method of the TB it wraps: call this before startOutput.
+//
+// (*testing.T).Deadline panics inside a testing/synctest bubble, where a
+// deadline on the real clock means nothing to the fake clock. A Deadline
+// that panics therefore counts as no deadline.
+func testDeadline(tb TB) (deadline time.Time, ok bool) {
+	d, has := tb.(interface{ Deadline() (time.Time, bool) })
+	if !has {
+		return time.Time{}, false
+	}
+	defer func() {
+		if recover() != nil {
+			deadline, ok = time.Time{}, false
+		}
+	}()
+	return d.Deadline()
+}
+
+// setShrinkCap computes, once for each run, the time after which pbt starts
+// no shrink candidate and no causality prefix. Without a deadline there is
+// no cap. When less than the minimal reserve is left, the cap has passed.
+func (r *runner) setShrinkCap() {
+	if r.capSet {
+		return
+	}
+	r.capSet = true
+	if !r.hasDeadline {
+		return
+	}
+	left := time.Until(r.deadline)
+	reserve := min(max(left/deadlineReserveShare, deadlineReserveMin), deadlineReserveMax)
+	r.shrinkCap, r.hasCap = r.deadline.Add(-reserve), true
+}
+
+// capPassed reports whether the cap before the test deadline has passed.
+func (r *runner) capPassed() bool {
+	return r.hasCap && !time.Now().Before(r.shrinkCap)
 }
 
 // want reports whether a case is what the search looks for: a failure for

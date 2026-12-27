@@ -25,7 +25,8 @@ var flagBudget = flag.Duration("pbt.budget", 0, "time budget for searching for c
 // if it found no counterexample before the budget expired. CheckExists fails
 // if no witness was found. With MaxFailures, all collected failures are still
 // shrunk and reported. Replay and shrinking are outside this budget;
-// ShrinkTime separately bounds each failure's or witness's shrinking.
+// ShrinkTime separately bounds each failure's or witness's shrinking, and
+// so does the cap before the deadline of the test, which [Check] describes.
 //
 // The case limit still applies. To search for approximately d, use Budget(d)
 // with a large Checks value (and a large SearchSteps for targeted properties).

@@ -30,7 +30,10 @@ import (
 // sampling noise and nonmonotone rates can obscure it. A long trace may only
 // be narrowed to a range within this budget. Discards do not enter the rate.
 // If the full input fails to reproduce its original failure identity on the
-// stability replay, analysis is skipped.
+// stability replay, analysis is skipped. Analysis also stops at the cap
+// before the deadline of the test, which [Check] describes: the report then
+// says that it was skipped and gives no rates. The cap is tested between
+// prefixes, so one prefix, with its continuations, can run past it.
 //
 // Continuations use separate random streams derived from Seed. They run
 // Setup and Cleanup as usual, so the property must reset its system on each
@@ -96,11 +99,18 @@ func (r *runner) analyzeCausality(original *T, stable bool) {
 	cfg.causality = 0
 	diagnostic := runner{tb: r.tb, prop: r.prop, cfg: cfg}
 	var measured []causalPoint
+	nearDeadline := false
 	measure := func(k int) {
 		for _, point := range measured {
 			if point.prefix == k {
 				return
 			}
+		}
+		// The three skips above cost no execution; this one is tested before
+		// each prefix that would run continuations.
+		if nearDeadline || r.capPassed() {
+			nearDeadline = true
+			return
 		}
 		end := 0
 		if k > 0 {
@@ -128,10 +138,15 @@ func (r *runner) analyzeCausality(original *T, stable bool) {
 	}
 	for range causalityPoints {
 		lo, hi := largestCausalRise(measured)
-		if hi == 0 || hi-lo == 1 {
+		if nearDeadline || hi == 0 || hi-lo == 1 {
 			break
 		}
 		measure(lo + (hi-lo)/2)
+	}
+	if nearDeadline {
+		// Partial rates could point at the wrong step, so drop them.
+		r.causality = append(r.causality[:1], "  skipped: "+exhaustedByTestDeadline)
+		return
 	}
 	lo, hi := largestCausalRise(measured)
 	for _, point := range measured {

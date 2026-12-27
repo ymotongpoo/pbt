@@ -30,7 +30,9 @@ const (
 	// HealthFlaky diagnoses a failure that does not reproduce with the same choices
 	// and failure identity. Shrinking and saving still proceed.
 	HealthFlaky
-	// HealthShrink reports shrinking stopped by its time or step budget.
+	// HealthShrink reports shrinking stopped by its time or step budget, or
+	// by the cap before the deadline of the test, which [Check] describes.
+	// The note names which of the three stopped it.
 	HealthShrink
 	// HealthStale diagnoses a saved case that no longer tests the input it was
 	// saved for. Either its draw comments differ from the draws of its replay:
@@ -351,7 +353,11 @@ func (r *runner) reportHealth() (failed bool) {
 	return failed
 }
 
+// stableFailure replays a failing case once, also when the cap before the
+// test deadline has passed: HealthFlaky and the reported case depend on it.
+// Its first call computes that cap, before the replay.
 func (r *runner) stableFailure(t *T) *T {
+	r.setShrinkCap()
 	if r.observer != nil {
 		phase := r.observer.phase
 		r.observer.phase = "stability_replay"

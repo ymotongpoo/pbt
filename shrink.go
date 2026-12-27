@@ -20,6 +20,13 @@ const (
 	jointWindow        = 32
 )
 
+// The reasons a shrink stopped early, as the HealthShrink note words them.
+const (
+	exhaustedBySteps        = "step limit reached"
+	exhaustedByShrinkTime   = "ShrinkTime budget expired"
+	exhaustedByTestDeadline = "the test deadline is near"
+)
+
 // shrinker minimizes a failing choice sequence. Every pass proposes
 // candidate sequences; a candidate is adopted when the property still fails
 // in the same way (the same assertion site or the same panic site) and the
@@ -40,6 +47,10 @@ type shrinker struct {
 	stop        bool
 	exhaustedBy string
 
+	// byTestDeadline is set when deadline is the cap before the deadline of
+	// the test and not the end of the ShrinkTime budget.
+	byTestDeadline bool
+
 	maskFor *T
 	frozen  []bool // choices inside NoShrink spans
 	inside  []bool // spans nested inside a NoShrink span
@@ -57,11 +68,20 @@ func (r *runner) shrink(t *T) (*T, int) {
 		defer func() { r.output.report.Durations.Shrink += time.Since(start).Seconds() }()
 	}
 	s := &shrinker{r: r, cur: t, deadline: time.Now().Add(r.cfg.shrinkTime)}
+	// The reason is decided here: the test deadline when its cap is the
+	// earlier of the two time limits at the start of the shrink.
+	if r.hasCap && r.shrinkCap.Before(s.deadline) {
+		s.deadline, s.byTestDeadline = r.shrinkCap, true
+	}
 	s.run()
 	if r.health != nil && s.exhaustedBy != "" {
 		hint := "raise the time budget with ShrinkTime or -pbt.shrinktime"
-		if s.steps >= maxShrinkSteps {
+		switch s.exhaustedBy {
+		case exhaustedBySteps:
 			hint = fmt.Sprintf("the step limit is fixed at %d; ShrinkTime and -pbt.shrinktime only change the time budget", maxShrinkSteps)
+		case exhaustedByTestDeadline:
+			// ShrinkTime does not help here.
+			hint = "raise go test -timeout to leave time for shrinking"
 		}
 		r.healthExtra = append(r.healthExtra, healthNote{HealthShrink, fmt.Sprintf("shrinking stopped after %d steps: %s; %s", s.steps, s.exhaustedBy, hint)})
 	}
@@ -76,11 +96,14 @@ func (s *shrinker) exhausted() bool {
 		return true
 	}
 	if s.steps >= maxShrinkSteps {
-		s.exhaustedBy = "step limit reached"
+		s.exhaustedBy = exhaustedBySteps
 		return true
 	}
 	if !time.Now().Before(s.deadline) {
-		s.exhaustedBy = "ShrinkTime budget expired"
+		s.exhaustedBy = exhaustedByShrinkTime
+		if s.byTestDeadline {
+			s.exhaustedBy = exhaustedByTestDeadline
+		}
 		return true
 	}
 	return false
