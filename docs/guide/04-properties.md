@@ -22,7 +22,7 @@ Most settings have a flag for the whole `go test` run and an option for one `Che
 | `-pbt.searchsteps` | `SearchSteps(n)` | 1000 | cases of a targeted search |
 | `-pbt.nosave` | `NoSave()` | false | do not save failing cases |
 | `-pbt.replay` | `ReplayFile(path)` | none | a saved case to replay before searching |
-| `-pbt.v` | `Verbose()` | false | log the summary of a passing run and every shrink step |
+| `-pbt.v` | `Verbose()` | false | log the rerun command before the first case, the summary of a passing run and every accepted shrink step |
 | | `TestdataDir(dir)` | `testdata/pbt` | where failing cases are saved |
 | | `NoReplay()` | false | skip the saved cases |
 | | `Setup(f)` | none | run `f` before every case |
@@ -208,6 +208,8 @@ With `Verbose` or `-pbt.v`, a call that returns at least one failure logs one su
 ## Seeds, saved cases and replay
 
 When a search finds a failure, the `reproduce:` line gives a command that runs the test again with the same seed. The command also carries `-pbt.checks`, `-pbt.startsize`, `-pbt.maxsize` and `-pbt.searchsteps` when the command line set them to a value other than the default and the test used that value, because they decide which cases the search reaches. Options in the test code apply again by themselves. A coverage-guided search depends on the coverage of the whole process, so replay its saved case instead.
+
+With `-pbt.v` or `Verbose()`, each call to `Check`, `CheckFails` or `CheckExists` logs the command to repeat the search on a `[pbt] start: reproduce with` line before the first case, even if that case is a replay. To replay a file you specified with `-pbt.replay=FILE`, add that flag to the command. For `CheckFails` the command has no `-pbt.*` flags. Use `go test -v` or `go test -json` to see the line even if the test times out. Otherwise Go buffers the log and loses it on a timeout panic.
 
 Run the command with the same version of both the property code and pbt. Updating pbt can change the generated cases for a seed. In v0.3.2 the integer generation fix changes some seeded runs. In v0.4.0, `Make` generates different values for some recursive types, and the shrinker can reach other, smaller cases. A saved case replays its choices through the generators of the installed version. After an upgrade, a saved case of a property that uses `Make` on a recursive type can produce a different value.
 

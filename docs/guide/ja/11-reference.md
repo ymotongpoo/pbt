@@ -89,7 +89,7 @@ go test -pbt.checkhealth=default  # 無駄な入力や大きすぎる入力で�
 go test -pbt.ignorehealth=slow    # 時間の警告を隠す
 go test -pbt.nosave               # testdata/pbt に書き込まない
 go test -run '^TestQueue$' -pbt.replay=testdata/pbt/TestQueue/3f2a…
-go test -pbt.v                    # 要約と縮小のステップを表示する
+go test -pbt.v                    # 開始時の再現用コマンド、要約、縮小のステップを表示する
 go test -pbt.json=runs.jsonl      # 実行ごとに1行のJSON
 go test -pbt.observe=observations # Tycheが読むOpenPBTStatsのファイル
 go test -cover -coverpkg=./... -pbt.coverage # 実行中のブロック単位のカバレッジで導く
