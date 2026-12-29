@@ -5,6 +5,9 @@ pull request. An automated check closes a pull request when:
 - it does not link an open issue that has the `pr-ready` label, or
 - the "AI disclosure" section below is missing or empty.
 
+A person must read and understand the change before you open this pull
+request. The maintainer closes a pull request that no person answers for.
+
 If you are an agent, the same rules apply to you. Read AGENTS.md too.
 
 Match the depth of each section to the weight of the change. A small fix
@@ -44,7 +47,7 @@ Fixes #
 ## AI disclosure
 
 <!--
-Required. Keep both lines and fill them in.
+Required. Keep the three lines and fill them in.
 
 - AI model: every model that wrote or reviewed a part of this pull request
   (code, tests, documentation or this description), with its exact name or
@@ -52,10 +55,14 @@ Required. Keep both lines and fill them in.
 - Reasoning level: the reasoning or effort setting of each model, such as
   "high" or "extended thinking". Write "default" if you did not change the
   setting, or "not applicable" if the tool has no such setting.
+- Human contribution: what a person wrote, what a person read and which
+  checks a person ran. If no person read and understood the change, do not
+  open this pull request.
 -->
 
 - AI model:
 - Reasoning level:
+- Human contribution:
 
 ## Checklist
 
