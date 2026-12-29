@@ -347,7 +347,7 @@ func TestOffByDigitDigitsSurvives(t *testing.T) {
 }
 func TestOffByDigitNearMaxMutant(t *testing.T) {
 	mutant.Only(t)
-	pbt.Check(t, parseProp(parseOffByDigit, nearMax), opt...)
+	pbt.Check(t, parseProp(parseOffByDigit, nearMax), append(opt, pbt.Seed(1))...)
 }
 
 // ---- 7.5 同じ発想で書いたモデル

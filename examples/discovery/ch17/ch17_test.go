@@ -231,7 +231,7 @@ func TestGeneratorBadMutant(t *testing.T) {
 // 破棄が上限を超えると実行は失敗する（名前は Mutant だが、対象は正しい実装）
 func TestAssumeWideGivesUpMutant(t *testing.T) {
 	mutant.Only(t)
-	pbt.Check(t, assumeWideProperty(indexSortedOK), noSave...)
+	pbt.Check(t, assumeWideProperty(indexSortedOK), append(noSave, pbt.Seed(1))...)
 }
 
 // ---- 症状3：実装のコピー
