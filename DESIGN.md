@@ -568,7 +568,7 @@ func NoSave() Option
 func TestdataDir(dir string) Option
 func ReplayFile(path string) Option                      // replay one saved case before searching; the -pbt.replay flag does the same
 func NoReplay() Option                                   // skip the cases saved under testdata/pbt
-func Verbose() Option                                    // the summary of a passing run and every accepted shrink step; -pbt.v
+func Verbose() Option                                    // log the rerun command before the first case, the summary of a passing run and every accepted shrink step. -pbt.v
 func ReportLimit(chars int) Option                       // characters of one reported value; 2000 by default
 func ReportDepth(levels int) Option                      // levels of nested labeled draws a report lists; 3 by default
 func MaxFailures(n int) Option                           // distinct failures to collect; -pbt.failures

@@ -68,7 +68,7 @@ go test -pbt.checkhealth=default  # fail on wasted or oversized input
 go test -pbt.ignorehealth=slow    # hide the timing warning
 go test -pbt.nosave               # keep testdata/pbt untouched
 go test -run '^TestQueue$' -pbt.replay=testdata/pbt/TestQueue/3f2a…
-go test -pbt.v                    # summaries and shrink steps
+go test -pbt.v                    # rerun command at the start, summaries and shrink steps
 go test -pbt.json=runs.jsonl      # one JSON line per run
 go test -pbt.observe=observations # OpenPBTStats files for Tyche
 go test -cover -coverpkg=./... -pbt.coverage # guide with live block coverage

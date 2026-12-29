@@ -17,7 +17,7 @@ line by line. This page lists the correspondences and the differences.
 | `-rapid.failfile=FILE` | `-pbt.replay=FILE` or `pbt.ReplayFile(path)` replays one file that pbt saved, in any test; pbt cannot read a rapid fail file |
 | `-rapid.nofailfile` | `-pbt.nosave` or `pbt.NoSave()` |
 | `-rapid.steps`, the average number of `Repeat` actions | `pbt.Length(min, max)`, an option of `pbt.Commands`, bounds the number of commands instead |
-| `-rapid.v`, `-rapid.debug`, `-rapid.log` | `-pbt.v` or `pbt.Verbose()` logs the summary and every accepted shrink step |
+| `-rapid.v`, `-rapid.debug`, `-rapid.log` | `-pbt.v` or `pbt.Verbose()` logs the rerun command before the first case, the summary and every accepted shrink step |
 | `t.Skip`, `t.SkipNow` | the same, or `t.Assume(cond)` |
 
 Options exist per call too: `pbt.Checks`, `pbt.Seed`, `pbt.Sizes`,

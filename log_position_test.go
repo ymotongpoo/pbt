@@ -44,21 +44,22 @@ func TestLogPositions(t *testing.T) {
 	if testing.CoverMode() != "" {
 		coverage = `coverage-guided: \d+ of \d+ passing cases reached new code`
 	}
+	const start = "start: reproduce with go test"
 	want := map[string][]string{
 		"multiple":    {"failure 1 of"},
-		"pass":        {"OK, passed"},
+		"pass":        {start, "OK, passed"},
 		"discard":     {"gave up after"},
 		"replay":      {`replayed .+: the property passes on it`, "cannot replay"},
 		"healthWarn":  {"health: HealthFilter"},
 		"healthError": {"health: HealthFilter"},
 		"saved":       {`saved counterexample .+ passes`, "skipping"},
-		"coverage":    {coverage},
+		"coverage":    {start, coverage},
 		"shrink":      {"shrink step "},
-		"json":        {"property failed after"},
-		"exists":      {"witness found"},
+		"json":        {start, "property failed after"},
+		"exists":      {start, "witness found"},
 		"checkFails":  {"expected a failing case, but 3 checks passed"},
-		"expected":    {`failed as expected after 0 passed checks \(seed 0x1\)`},
-		"makeCheck":   {"property failed after"},
+		"expected":    {start, `failed as expected after 0 passed checks \(seed 0x1\)`},
+		"makeCheck":   {start, "property failed after"},
 	}
 	prefix := regexp.MustCompile(`^(\S+\.go):\d+: (.*)$`)
 	messages := make(map[string][]string)
@@ -137,16 +138,16 @@ func TestLogPositionChild(t *testing.T) {
 		pbt.Check(t, discardHalf, pbt.Seed(1), pbt.Checks(30), pbt.CheckHealth(pbt.HealthFilter), pbt.NoSave())
 	})
 	t.Run("coverage", func(t *testing.T) {
-		pbt.Check(t, pass, pbt.Seed(1), pbt.CoverageGuided(), pbt.NoSave())
+		pbt.Check(t, pass, pbt.Seed(1), pbt.CoverageGuided(), pbt.Verbose(), pbt.NoSave())
 	})
 	t.Run("shrink", func(t *testing.T) {
 		pbt.Check(t, fail, pbt.Seed(1), pbt.Verbose(), pbt.NoSave())
 	})
 	t.Run("json", func(t *testing.T) {
-		pbt.Check(t, fail, pbt.Seed(1), pbt.ReportJSON(filepath.Join(dir, "report.jsonl")), pbt.NoSave())
+		pbt.Check(t, fail, pbt.Seed(1), pbt.ReportJSON(filepath.Join(dir, "report.jsonl")), pbt.Verbose(), pbt.NoSave())
 	})
 	t.Run("exists", func(t *testing.T) {
-		pbt.CheckExists(t, pass, pbt.Seed(1), pbt.NoSave())
+		pbt.CheckExists(t, pass, pbt.Seed(1), pbt.Verbose(), pbt.NoSave())
 	})
 	t.Run("checkFails", func(t *testing.T) {
 		pbt.CheckFails(t, pass, pbt.Checks(3), pbt.MaxFailures(2))
@@ -156,5 +157,5 @@ func TestLogPositionChild(t *testing.T) {
 	})
 	// The test function is a closure of MakeCheck, so the position is the
 	// call to Run.
-	t.Run("makeCheck", pbt.MakeCheck(fail, pbt.Seed(1), pbt.NoSave()))
+	t.Run("makeCheck", pbt.MakeCheck(fail, pbt.Seed(1), pbt.Verbose(), pbt.NoSave()))
 }

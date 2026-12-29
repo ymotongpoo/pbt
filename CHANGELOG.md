@@ -53,6 +53,10 @@ minor version may change the API.
   single case that runs longer than the reserve still meets the timeout
   panic. A `TB` without the method, a run with `-timeout=0` and a test
   inside a `testing/synctest` bubble behave as before (#18).
+- With `-pbt.v` or `Verbose()`, `Check`, `CheckFails` and `CheckExists` log
+  the command to reproduce the run in a new `[pbt] start:` line before the
+  first case. Use `go test -v` or `go test -json` to keep the line if the
+  test times out (#20).
 
 ## 0.8.5 - 2026-12-21
 

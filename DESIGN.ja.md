@@ -460,7 +460,7 @@ func NoSave() Option
 func TestdataDir(dir string) Option
 func ReplayFile(path string) Option                      // 保存済みのケースを1つ先に再実行する。フラグ -pbt.replay も同じ
 func NoReplay() Option                                   // testdata/pbt の保存済みケースを再実行しない
-func Verbose() Option                                    // 通過した実行の要約と、採用した縮小の各ステップを出す。-pbt.v
+func Verbose() Option                                    // 開始時の再現用コマンド、通過した実行の要約、採用した縮小の各ステップを出す。-pbt.v
 func ReportLimit(chars int) Option                       // 報告に載せる値1つの文字数。デフォルトは2000
 func ReportDepth(levels int) Option                      // 報告に載せる入れ子のラベル付き値の深さ。デフォルトは3
 func MaxFailures(n int) Option                           // 集める失敗の数。-pbt.failures

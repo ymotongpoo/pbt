@@ -113,7 +113,10 @@ func TestCheckFailsFailureAndOutputError(t *testing.T) {
 	if len(tb.errors) != 1 || !strings.Contains(tb.errors[0], "cannot write JSON report") {
 		t.Fatal(tb.errors)
 	}
-	if !slices.Equal(tb.logs, []string{"[pbt] failed as expected after 0 passed checks (seed 0x1)"}) {
+	if !slices.Equal(tb.logs, []string{
+		"[pbt] start: reproduce with go test -run '^" + t.Name() + "$'",
+		"[pbt] failed as expected after 0 passed checks (seed 0x1)",
+	}) {
 		t.Fatal(tb.logs)
 	}
 }
@@ -145,7 +148,10 @@ func TestCheckFailsGiveUpAfterFailure(t *testing.T) {
 	if len(got) != 1 || len(tb.errors) != 1 || !strings.Contains(tb.errors[0], "gave up after 31 discarded") {
 		t.Fatalf("failures = %v, errors = %q", got, tb.errors)
 	}
-	if !slices.Equal(tb.logs, []string{"[pbt] failed as expected after 1 passed checks (seed 0x1)"}) {
+	if !slices.Equal(tb.logs, []string{
+		"[pbt] start: reproduce with go test -run '^" + t.Name() + "$'",
+		"[pbt] failed as expected after 1 passed checks (seed 0x1)",
+	}) {
 		t.Fatal(tb.logs)
 	}
 	r := readReports(t, path)[0]
@@ -178,9 +184,12 @@ func TestCheckFailsSummary(t *testing.T) {
 			var want []string
 			if tt.verbose {
 				opts = append(opts, Verbose())
-				want = []string{"[pbt] failed as expected after 2 passed checks (seed 0x2a)"}
+				want = []string{
+					"[pbt] start: reproduce with go test -run '^TestX$'",
+					"[pbt] failed as expected after 2 passed checks (seed 0x2a)",
+				}
 			}
-			tb := &fakeTB{name: t.Name()}
+			tb := &fakeTB{name: "TestX"}
 			calls := 0
 			got := CheckFails(tb, func(pt *T) {
 				pt.OnFail(func() {
