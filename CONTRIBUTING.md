@@ -1,12 +1,16 @@
 # Contributing to pbt
 
 Thank you for your interest in pbt. Bug reports and feature proposals are
-welcome as issues at any time. Pull requests have two rules, and an
-automated check closes a pull request that breaks either of them:
+welcome as issues at any time. Pull requests have three rules:
 
 1. A pull request resolves an open issue that has the `pr-ready` label.
 2. A pull request declares the AI models that helped to write it, and
    their reasoning levels.
+3. A person understands the pull request, and the description says what
+   that person did.
+
+An automated check closes a pull request that breaks rule 1 or rule 2. A
+machine cannot check rule 3, so the maintainer checks it.
 
 ## Open an issue first
 
@@ -59,8 +63,29 @@ The automated check closes a pull request when the declaration is missing
 or empty. The check cannot tell whether a declaration is true, so the
 maintainer also closes a pull request that shows undeclared AI use.
 
-With or without AI, you answer for every line of your pull request. Read
-it, run it, and be ready to explain it.
+## A person must understand the pull request
+
+With or without AI, a person answers for every line of a pull request.
+Before you open it, read the whole change, run it, and make sure that you
+can explain it. This rule also applies when an AI tool wrote all of the
+change, and when an agent opens the pull request for you.
+
+The "AI disclosure" section of the template has a third line:
+
+```markdown
+- Human contribution: I wrote the tests, read the rest and ran the checks of AGENTS.md.
+```
+
+- **Human contribution** says what a person did: the parts that the person
+  wrote, the parts that the person read, and the checks that the person
+  ran.
+- A review by an AI tool does not replace the review by a person.
+- If no person read and understood the change, do not open the pull
+  request.
+
+The automated check does not read this line. The maintainer asks when the
+line is missing or unclear, and closes the pull request if no person
+answers for the change.
 
 ## What the automated check does
 
@@ -97,3 +122,9 @@ These rules apply to you. Read [AGENTS.md](AGENTS.md) first. Before you
 open a pull request, check that the issue has the `pr-ready` label. If it
 does not, stop and tell the person that you work for. In the "AI
 disclosure" section, give your own model ID and reasoning level.
+
+A person must read and understand the change before you open the pull
+request. Show the change to the person that you work for, and ask what
+that person wrote, read and ran. Write the answer on the
+`Human contribution:` line. Do not write that line from a guess. If no
+person read the change, do not open the pull request.

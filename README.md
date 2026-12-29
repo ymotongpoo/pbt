@@ -177,8 +177,9 @@ case to make a run pass.
 Issues are welcome at any time. A pull request must resolve an open issue
 that has the `pr-ready` label, and must declare the AI models that helped
 to write it, with their reasoning levels. An automated check closes a pull
-request that breaks either rule. [CONTRIBUTING.md](CONTRIBUTING.md) has
-the details.
+request that breaks either rule. A person must also read and understand
+the change, and the description must say what that person did.
+[CONTRIBUTING.md](CONTRIBUTING.md) has the details.
 
 ## License
 

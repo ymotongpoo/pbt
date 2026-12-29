@@ -114,9 +114,10 @@ passes the tests on its own.
 ## Pull requests
 
 `CONTRIBUTING.md` states the rules for pull requests from outside the
-project, and `.github/workflows/pr-gate.yml` closes a pull request that
-breaks them. The maintainer and the collaborators are exempt. If you work
-for anyone else, these rules apply to you:
+project. `.github/workflows/pr-gate.yml` closes a pull request that breaks
+the first two rules below, and the maintainer checks the third. The
+maintainer and the collaborators are exempt. If you work for anyone else,
+these rules apply to you:
 
 - Open a pull request only for an open issue that has the `pr-ready`
   label, and link the issue with `Fixes #N` or `Closes #N`. If the issue
@@ -125,6 +126,11 @@ for anyone else, these rules apply to you:
 - Use `.github/PULL_REQUEST_TEMPLATE.md`. In its "AI disclosure" section,
   write your own model ID on the `AI model:` line and your reasoning or
   effort setting on the `Reasoning level:` line. Never write `none` there.
+- A person must read and understand the change before you open the pull
+  request. Show the change to the person that you work for, and write on
+  the `Human contribution:` line what that person wrote, read and ran. Ask
+  the person: do not guess. If no person read the change, do not open the
+  pull request.
 
 The logic of the check is in `.github/scripts/pr-gate.cjs`. After a change
 to it or to the template, run `node --test .github/scripts/pr-gate.test.cjs`.
