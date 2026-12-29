@@ -161,6 +161,83 @@ func TestCheckPasses(t *testing.T) {
 	}, NoSave())
 }
 
+func TestVerboseStart(t *testing.T) {
+	setSearchFlags(t, defaultChecks, defaultStartSize, defaultMaxSize, defaultSearchSteps, 1)
+	tb := &fakeTB{name: "TestX"}
+	dir := t.TempDir()
+	r := &runner{tb: tb, cfg: config{testdata: dir}}
+	path, err := r.save(&T{size: 7})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Each call on the same TB must log its own command before the first case.
+	opts := []Option{Verbose(), Seed(42), Checks(1), Budget(0), NoSave(), TestdataDir(dir), ReplayFile("")}
+	for _, tc := range []struct {
+		name   string
+		run    func(TB, Property, ...Option)
+		opts   []Option
+		replay bool
+		suffix string
+	}{
+		{"search", Check, []Option{NoReplay()}, false, ""},
+		{"saved", Check, nil, true, ""},
+		{"explicit", Check, []Option{ReplayFile(path), NoReplay()}, true, ""},
+		{"multiple", Check, []Option{MaxFailures(2)}, true, " -pbt.failures=2"},
+		{"exists", CheckExists, nil, false, ""},
+	} {
+		before := len(tb.logs)
+		want := "[pbt] start: reproduce with go test -run '^TestX$' -pbt.seed=0x2a" + tc.suffix
+		called := false
+		tc.run(tb, func(pt *T) {
+			if called {
+				return
+			}
+			called = true
+			if pt.savedReplay != tc.replay || len(tb.logs) == before || tb.logs[before] != want {
+				t.Errorf("%s: first case replay = %t, logs = %q, want %q", tc.name, pt.savedReplay, tb.logs[before:], want)
+			}
+		}, append(opts, tc.opts...)...)
+		if !called || len(tb.errors) != 0 || strings.Count(strings.Join(tb.logs[before:], "\n"), "[pbt] start:") != 1 {
+			t.Fatalf("%s: called = %t, errors = %q, logs = %q", tc.name, called, tb.errors, tb.logs[before:])
+		}
+	}
+}
+
+func TestVerboseStartRandomSeed(t *testing.T) {
+	verbose, seed := *flagV, *flagSeed
+	defer func() { *flagV, *flagSeed = verbose, seed }()
+	*flagV, *flagSeed = true, 0
+	setSearchFlags(t, defaultChecks, defaultStartSize, defaultMaxSize, defaultSearchSteps, 1)
+	tb := &fakeTB{name: "TestRandom"}
+	Check(tb, func(*T) {}, Checks(1), Budget(0), NoReplay(), ReplayFile(""))
+	if len(tb.errors) != 0 || len(tb.logs) < 2 {
+		t.Fatalf("errors = %q, logs = %q", tb.errors, tb.logs)
+	}
+	var got uint64
+	if _, err := fmt.Sscanf(tb.logs[len(tb.logs)-1], "[pbt] OK, passed 1 checks (seed 0x%x)", &got); err != nil {
+		t.Fatalf("summary: %v, logs = %q", err, tb.logs)
+	}
+	want := fmt.Sprintf("[pbt] start: reproduce with go test -run '^TestRandom$' -pbt.seed=0x%x", got)
+	if tb.logs[0] != want {
+		t.Fatalf("got %q, want %q", tb.logs[0], want)
+	}
+}
+
+func TestNoStartLine(t *testing.T) {
+	verbose := *flagV
+	defer func() { *flagV = verbose }()
+	*flagV = false
+	for _, run := range []func(TB, Property, ...Option){Check, CheckExists} {
+		tb := &fakeTB{name: t.Name()}
+		run(tb, func(*T) {}, Checks(1), Budget(0), NoReplay(), ReplayFile(""))
+		run(tb, func(*T) {}, Checks(0), Verbose())
+		if len(tb.errors) != 1 || !strings.Contains(tb.errors[0], "Checks(0)") || strings.Contains(strings.Join(tb.logs, "\n"), "[pbt] start:") {
+			t.Fatalf("unexpected output for quiet or invalid run: errors = %q, logs = %q", tb.errors, tb.logs)
+		}
+	}
+}
+
 func TestCheckRejectsBadOptions(t *testing.T) {
 	tb := &fakeTB{name: "TestBad"}
 	Check(tb, func(*T) {}, Checks(0), NoSave())
