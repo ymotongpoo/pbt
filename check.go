@@ -181,11 +181,14 @@ func ReplayFile(path string) Option { return func(c *config) { c.replayFile = pa
 // before searching.
 func NoReplay() Option { return func(c *config) { c.noReplay = true } }
 
-// Verbose makes [Check] log passing saved cases, the summary of a passing run,
-// and every accepted shrinking step, as the -pbt.v flag does. [CheckFails]
-// logs one summary whenever it returns counterexamples, even if it also
-// reports a run error. The summary includes the number of passed checks
-// and the seed.
+// Verbose makes [Check], [CheckFails] and [CheckExists] log the command to
+// reproduce the run before the first case, as the -pbt.v flag does. Use
+// go test -v or -json to see the command even if the test times out.
+//
+// [Check] also logs passing saved cases, the summary of a passing run and
+// every accepted shrinking step. [CheckFails] logs one summary whenever it
+// returns counterexamples, even if it also reports a run error. The summary
+// includes the number of passed checks and the seed.
 func Verbose() Option { return func(c *config) { c.verbose = true } }
 
 // SearchSteps sets the number of cases a targeted search runs, as PropEr's
@@ -316,6 +319,7 @@ func Check(tb TB, prop Property, opts ...Option) {
 		tb.Errorf("[pbt] %v", err)
 		return
 	}
+	r.logStart()
 	if cfg.maxFailures > 1 {
 		r.checkMultiple()
 		return
@@ -394,6 +398,7 @@ func CheckExists(tb TB, prop Property, opts ...Option) {
 		tb.Errorf("[pbt] %v", err)
 		return
 	}
+	r.logStart()
 	witness, tried, err := r.search()
 	if err != nil {
 		tb.Errorf("[pbt] %v", err)
@@ -436,6 +441,14 @@ type runner struct {
 	shrinkCap   time.Time // end of shrinking and causality analysis; see setShrinkCap
 	hasCap      bool
 	capSet      bool
+}
+
+func (r *runner) logStart() {
+	if !r.cfg.verbose {
+		return
+	}
+	r.tb.Helper()
+	r.tb.Logf("[pbt] start: reproduce with %s", r.reproduceCommand(""))
 }
 
 // The reserve before the test deadline that is kept for saving and

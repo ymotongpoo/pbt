@@ -178,11 +178,15 @@ func TestCoverageUnavailable(t *testing.T) {
 	}
 	plain, plainLogs := run(false)
 	guided, logs := run(true)
-	if !slices.Equal(plain, guided) || len(logs) != len(plainLogs)+1 || !slices.Equal(logs[1:], plainLogs) {
-		t.Fatalf("fallback changed cases or output: %q versus %q", logs, plainLogs)
+	hint := slices.IndexFunc(logs, func(line string) bool {
+		return strings.Contains(line, "run go test -cover -coverpkg=... to enable it")
+	})
+	if hint < 0 {
+		t.Fatalf("missing instrumentation hint in %q", logs)
 	}
-	if !strings.Contains(logs[0], "run go test -cover -coverpkg=... to enable it") {
-		t.Fatal("missing instrumentation hint")
+	logs = slices.Delete(logs, hint, hint+1)
+	if !slices.Equal(plain, guided) || !slices.Equal(logs, plainLogs) {
+		t.Fatalf("fallback changed cases or output: %q versus %q", logs, plainLogs)
 	}
 }
 

@@ -174,7 +174,7 @@ func TestReproduceChecks(t *testing.T) {
 			pt.Fatalf("hit %d", n)
 		}
 	}
-	Check(tb, prop, Seed(1), NoSave(), NoReplay(), ReportJSON(path))
+	Check(tb, prop, Seed(1), NoSave(), NoReplay(), ReportJSON(path), Verbose())
 	report := readReports(t, path)[0]
 	if report.Passed < defaultChecks || len(report.Failures) != 1 || len(tb.errors) != 1 {
 		t.Fatalf("wanted a failure past the default check count: %+v", report)
@@ -184,6 +184,9 @@ func TestReproduceChecks(t *testing.T) {
 	command := report.Failures[0].Reproduce
 	if command != want || !slices.Contains(strings.Split(tb.errors[0], "\n"), "[pbt] reproduce: "+want) {
 		t.Fatalf("want %s\nJSON: %s\ntext: %s", want, command, tb.errors[0])
+	}
+	if !slices.Contains(tb.logs, "[pbt] start: reproduce with "+command) {
+		t.Fatalf("start line lacks %q: %q", command, tb.logs)
 	}
 	var seed uint64
 	var checks int
