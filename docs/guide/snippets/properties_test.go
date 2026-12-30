@@ -41,6 +41,23 @@ var TestReverseTwice = pbt.MakeCheck(func(t *pbt.T) {
 
 // snippet: end
 
+// The chapter quotes the report of an invalid environment variable.
+func TestInvalidVariableReport(t *testing.T) {
+	t.Setenv("PBT_CHECKS", "ten")
+	for _, run := range []func(pbt.TB, pbt.Property, ...pbt.Option){
+		pbt.Check,
+		pbt.CheckExists,
+		func(tb pbt.TB, prop pbt.Property, opts ...pbt.Option) { pbt.CheckFails(tb, prop, opts...) },
+	} {
+		rec := &recorder{name: t.Name()}
+		// The option overrides the setting, and the value still fails the run.
+		run(rec, func(*pbt.T) { t.Error("the property ran") }, pbt.Checks(5))
+		if !slices.Equal(rec.errs, []string{`[pbt] PBT_CHECKS="ten": invalid integer`}) {
+			t.Errorf("errors = %q", rec.errs)
+		}
+	}
+}
+
 // snippet: assume
 func TestDivision(t *testing.T) {
 	pbt.Check(t, func(t *pbt.T) {

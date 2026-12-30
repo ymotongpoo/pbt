@@ -32,6 +32,9 @@ func TestDiscardedReplayWarning(t *testing.T) {
 	if f := flag.Lookup("pbt.nosave"); f != nil && f.Value.String() == "true" {
 		t.Skip("the test saves a case and replays it, which -pbt.nosave prevents")
 	}
+	// PBT_NOSAVE of a run for a whole module would prevent it too. A test
+	// cannot take a flag back, and it can clear the variable.
+	t.Setenv("PBT_NOSAVE", "")
 	// The saved case goes under testdata/pbt of an empty directory, so that
 	// the warning names the path that a test of a package would show.
 	t.Chdir(t.TempDir())

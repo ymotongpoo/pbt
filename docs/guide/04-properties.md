@@ -1,11 +1,11 @@
 # Properties and runs
-<!-- summary: Options and flags, discards, setup and cleanup, property combinators, several failures with MaxFailures and Signature, expected failures with CheckFails, seeds and stale replay, search time budgets, JSON run reports, and OpenPBTStats observations and how to view them in Tyche. -->
+<!-- summary: Options, flags and environment variables, discards, setup and cleanup, property combinators, several failures with MaxFailures and Signature, expected failures with CheckFails, seeds and stale replay, search time budgets, JSON run reports, and OpenPBTStats observations and how to view them in Tyche. -->
 
 This chapter covers the shape of a run: how many cases, which sizes, how discards are handled, what runs before and after a case, how properties combine, and how a failure is reproduced.
 
 ## Options and flags
 
-Most settings have a flag for the whole `go test` run and an option for one `Check` call. Options win over flags, except for the health checks, where the flags and the options add up.
+Most settings have a flag for the whole `go test` run and an option for one `Check` call. Ten of them also have an [environment variable](#environment-variables), which sets every package of a module. Options win over flags, and flags win over variables. The health checks are the exception: their flags and their options add up.
 
 | Flag | Option | Default | Meaning |
 | --- | --- | --- | --- |
@@ -36,7 +36,43 @@ Most settings have a flag for the whole `go test` run and an option for one `Che
 
 `MakeCheck` wraps a property as a `func(*testing.T)`, which is convenient for a table of properties or for a subtest.
 
-`go test` passes a `-pbt.*` flag to every test binary that it starts. A test binary that does not link pbt, directly or through a dependency, rejects the flag with `flag provided but not defined`. `go test ./... -pbt.checks=1000` therefore fails when one test binary of the module does not link pbt, even when the packages that use pbt pass. Run the package in the current directory, or name the packages whose test binaries link pbt. Put the packages before the first `-pbt.*` flag, because `go test` treats a path after such a flag as an argument of the test binary. [Chapter 12](12-agents.md#review-a-change-that-still-passes) lists these packages with `go list` and runs them one by one.
+`go test` passes a `-pbt.*` flag to every test binary that it starts. A test binary that does not link pbt, directly or through a dependency, rejects the flag with `flag provided but not defined`. `go test ./... -pbt.checks=1000` therefore fails when one test binary of the module does not link pbt, even when the packages that use pbt pass. To set a whole module, use an environment variable: `PBT_CHECKS=1000 go test ./...` gives every test binary the setting that `-pbt.checks=1000` gives one package, and a test binary without pbt does not read the variable. With a flag, run the package in the current directory, or name the packages whose test binaries link pbt. Put the packages before the first `-pbt.*` flag, because `go test` treats a path after such a flag as an argument of the test binary. [Chapter 12](12-agents.md#review-a-change-that-still-passes) lists these packages with `go list` and runs them one by one, because it writes one report per package with `-pbt.json`, which has no variable.
+
+### Environment variables
+
+pbt reads ten environment variables. The name of a variable is the name of its flag in upper case: `-pbt.<name>` corresponds to `PBT_<NAME>`.
+
+| Variable | Flag | Value |
+| --- | --- | --- |
+| `PBT_CHECKS` | `-pbt.checks` | integer |
+| `PBT_SEED` | `-pbt.seed` | unsigned integer; `0` picks a random seed, as the flag does |
+| `PBT_BUDGET` | `-pbt.budget` | duration |
+| `PBT_STARTSIZE` | `-pbt.startsize` | integer |
+| `PBT_MAXSIZE` | `-pbt.maxsize` | integer |
+| `PBT_SEARCHSTEPS` | `-pbt.searchsteps` | integer |
+| `PBT_SHRINKTIME` | `-pbt.shrinktime` | duration |
+| `PBT_FAILURES` | `-pbt.failures` | integer |
+| `PBT_NOSAVE` | `-pbt.nosave` | boolean |
+| `PBT_V` | `-pbt.v` | boolean |
+
+```text
+PBT_CHECKS=1000 go test ./...                # one number of checks for every package
+PBT_SEED=0x1c3 PBT_NOSAVE=true go test ./... # one seed for a whole module
+```
+
+A variable has the syntax of its flag, so `PBT_SEED=0x1c3`, `PBT_BUDGET=1m30s` and `PBT_NOSAVE=true` are valid. A variable that is unset or empty has no effect. pbt ignores every other variable whose name starts with `PBT_`. The other flags have no variable: `-pbt.replay`, `-pbt.json`, `-pbt.observe`, `-pbt.coverage`, `-pbt.causality` and the three health flags.
+
+A setting takes the first value that exists in this order: the option in the test code, the flag on the command line, the variable, the default. A flag on the command line wins over the variable also when it has the default value: With `PBT_CHECKS=1000 go test -pbt.checks=100`, the setting is 100. `go test -args -help` prints the flags of the test binary with their built-in defaults. This help text does not show the variables.
+
+A value that pbt cannot parse fails every `Check`, `CheckFails` and `CheckExists` with the name and the value of the variable. This also happens when a flag or an option overrides the setting, so that a job with a broken variable does not pass in silence.
+
+```text
+[pbt] PBT_CHECKS="ten": invalid integer
+```
+
+A value that pbt can parse and that breaks a rule of its setting, such as `PBT_CHECKS=0`, fails as the same value of the flag does. The message names the option, as in `[pbt] Checks(0): need at least one check`. A flag or an option that overrides the setting replaces the value, and this error does not occur: pbt checks the rules on the settings that remain after the flags and the options apply.
+
+pbt reads the variables when a `Check` starts, and not when the test binary starts. `go test` stores a result in its cache together with the values of the environment variables that the tests read. It therefore does not reuse a result of `PBT_CHECKS=5` for a run with `PBT_CHECKS=6`, and it can reuse that result when the variable is `5` again. A job that needs a new random seed in every run still passes `-count=1`.
 
 ## Time budgets
 
@@ -194,9 +230,9 @@ A non-empty result does not mean that the test passes. An error of the run still
 
 ### Search settings and files
 
-The search uses `Seed(1)` and the defaults of the table in [Options and flags](#options-and-flags) unless the test passes an option. `CheckFails` ignores the flags `-pbt.seed`, `-pbt.checks`, `-pbt.startsize`, `-pbt.maxsize`, `-pbt.searchsteps`, `-pbt.budget`, `-pbt.failures` and `-pbt.coverage`. A flag for the whole `go test` run therefore does not change the counterexample that the test asserts on. The options `Seed`, `Checks`, `Sizes`, `SearchSteps`, `Budget`, `MaxFailures` and `CoverageGuided` still apply. The other settings follow their options and flags as in `Check`: shrink time, causality, health checks, verbosity, JSON reports and observations.
+The search uses `Seed(1)` and the defaults of the table in [Options and flags](#options-and-flags) unless the test passes an option. `CheckFails` ignores the flags `-pbt.seed`, `-pbt.checks`, `-pbt.startsize`, `-pbt.maxsize`, `-pbt.searchsteps`, `-pbt.budget`, `-pbt.failures` and `-pbt.coverage`. It also ignores the environment variables of the first seven, such as `PBT_SEED` and `PBT_CHECKS`. These flags and variables for the whole `go test` run therefore do not change the cases that the search runs. The shrink time is not one of them: a shorter `-pbt.shrinktime` or `PBT_SHRINKTIME` can change the counterexample that `CheckFails` returns. The options `Seed`, `Checks`, `Sizes`, `SearchSteps`, `Budget`, `MaxFailures` and `CoverageGuided` still apply. The other settings follow their options, flags and variables as in `Check`: shrink time, causality, health checks, verbosity, JSON reports and observations. A value that pbt cannot parse in any of the ten variables fails a `CheckFails` call too.
 
-`CheckFails` never saves a counterexample and never reads one, so a planted bug leaves no file under `testdata/pbt`. `TestdataDir`, `NoSave`, `NoReplay`, `ReplayFile`, `-pbt.nosave` and `-pbt.replay` have no effect. The search still replays a failing case in memory to check that it recurs and to shrink it. The `reproduce:` line of a report runs the test without `-pbt.*` flags.
+`CheckFails` never saves a counterexample and never reads one, so a planted bug leaves no file under `testdata/pbt`. `TestdataDir`, `NoSave`, `NoReplay`, `ReplayFile`, `-pbt.nosave`, `PBT_NOSAVE` and `-pbt.replay` have no effect. The search still replays a failing case in memory to check that it recurs and to shrink it. The `reproduce:` line of a report runs the test without `-pbt.*` flags.
 
 With `Verbose` or `-pbt.v`, a call that returns at least one failure logs one summary. These are the summaries of the two listings:
 
@@ -207,7 +243,7 @@ With `Verbose` or `-pbt.v`, a call that returns at least one failure logs one su
 
 ## Seeds, saved cases and replay
 
-When a search finds a failure, the `reproduce:` line gives a command that runs the test again with the same seed. The command also carries `-pbt.checks`, `-pbt.startsize`, `-pbt.maxsize` and `-pbt.searchsteps` when the command line set them to a value other than the default and the test used that value, because they decide which cases the search reaches. Options in the test code apply again by themselves. A coverage-guided search depends on the coverage of the whole process, so replay its saved case instead.
+When a search finds a failure, the `reproduce:` line gives a command that runs the test again with the same seed. The command also carries `-pbt.checks`, `-pbt.startsize`, `-pbt.maxsize` and `-pbt.searchsteps` when a flag or an environment variable set them to a value other than the default and the test used that value, because they decide which cases the search reaches. When the variable of one of the four is set, the command carries the flag for the default value too, as in `-pbt.checks=100`, again only when the test used that value. The flag wins over the variable on the rerun. Options in the test code apply again by themselves. Run the command in a shell without the `PBT_*` variables. The seed and these four flags give the same search with the variables too, but `PBT_BUDGET` and `PBT_FAILURES` would still apply. A coverage-guided search depends on the coverage of the whole process, so replay its saved case instead.
 
 With `-pbt.v` or `Verbose()`, each call to `Check`, `CheckFails` or `CheckExists` logs the command to repeat the search on a `[pbt] start: reproduce with` line before the first case, even if that case is a replay. To replay a file you specified with `-pbt.replay=FILE`, add that flag to the command. For `CheckFails` the command has no `-pbt.*` flags. Use `go test -v` or `go test -json` to see the line even if the test times out. Otherwise Go buffers the log and loses it on a timeout panic.
 
