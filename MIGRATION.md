@@ -40,13 +40,30 @@ rapid and pbt differ in three ways that a CI job can depend on.
   from an environment variable, such as `RAPID_CHECKS` or `RAPID_SEED`.
   `RAPID_CHECKS=10000 go test -count=1 ./...` runs more checks in every
   package that uses rapid, and the test binaries of the other packages do
-  not see the setting. rapid reads the variables before `go test` starts
-  to record them, so without `-count=1` a cached result can come back.
-  pbt has no such variables. A `-pbt.*` flag fails in a module where a test
-  binary does not link pbt, so name the packages whose test binaries link
-  pbt, as the
-  [review of a change](https://go.ymotongpoo.com/pbt/guide/12-agents#review-a-change-that-still-passes)
-  in chapter 12 of the guide does with `go list`.
+  not see the setting. pbt reads a variable for ten of its flags, named in
+  the same way, so the job becomes
+  `PBT_CHECKS=10000 go test -count=1 ./...`. A
+  variable of rapid maps to the variable of the pbt flag in the table of
+  [Running properties](#running-properties) when that flag is one of the
+  ten: `RAPID_CHECKS` to `PBT_CHECKS`, `RAPID_SEED` to `PBT_SEED`,
+  `RAPID_SHRINKTIME` to `PBT_SHRINKTIME`, `RAPID_NOFAILFILE` to
+  `PBT_NOSAVE`, and `RAPID_V`, `RAPID_DEBUG` and `RAPID_LOG` to `PBT_V`.
+  `RAPID_FAILFILE`, `RAPID_STEPS` and `RAPID_DEBUGVIS` have no
+  counterpart: `-pbt.replay` has no variable, `pbt.Length` is an option in
+  the test code, and that table has no row for `-rapid.debugvis`. The
+  [guide](https://go.ymotongpoo.com/pbt/guide/04-properties#environment-variables)
+  lists all ten variables of pbt. In both libraries a flag on the command
+  line wins over the variable. They differ in two ways. rapid reads the
+  variables before `go test` starts to record them, so without `-count=1`
+  a cached result can come back for another value. pbt reads them when a
+  `Check` starts, so `go test` does not reuse a result that it stored for
+  another value. With pbt, `-count=1` has its usual purpose only: keep it
+  in a job that must run the tests in every run, for example to get a new
+  random seed, and omit it when a cached result for the same values is
+  acceptable. rapid panics when the test binary starts if a variable
+  other than `RAPID_FAILFILE` is empty or does not parse. pbt ignores an
+  empty variable, and a value that does not parse fails each `Check` with
+  one line that names the variable.
 - **`-short`.** Under `-short`, rapid divides the number of checks by five
   and the average number of `Repeat` actions by two, with integer
   division, so `-rapid.checks=4` runs no new random check; saved fail

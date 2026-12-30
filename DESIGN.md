@@ -428,7 +428,9 @@ requires a counterexample and returns it as a `Failure` with its report,
 messages, signature and `FailureKind`, so the test can check the cause.
 The errors of the run still reach `TB`. The search uses `Seed(1)` and
 ignores the search flags of the suite, such as `-pbt.seed` and
-`-pbt.checks`, so that the asserted counterexample stays the same. The
+`-pbt.checks`, and their environment variables, so that these settings
+for the whole suite do not change the cases that it generates. A shorter
+shrink time can still change the counterexample that it returns. The
 run never reads or writes `testdata/pbt`, because a planted bug is not a
 regression case. Every report of such a run carries `"expect": "failure"`
 in `report/v1`, and its `kind` stays `check`; a reader that looks for
@@ -650,7 +652,24 @@ Run-time options come from the flags `-pbt.checks`, `-pbt.seed`,
 `-pbt.nosave`, `-pbt.replay`, `-pbt.v`, `-pbt.failures`,
 `-pbt.checkhealth`, `-pbt.warnhealth`, `-pbt.ignorehealth`,
 `-pbt.causality`, `-pbt.budget`, `-pbt.json`, `-pbt.observe` and
-`-pbt.coverage`; options passed to `Check` take precedence. The
+`-pbt.coverage`; options passed to `Check` take precedence. Ten of the
+flags also have an environment variable, `PBT_<NAME>` for `-pbt.<name>`:
+`PBT_CHECKS`, `PBT_SEED`, `PBT_BUDGET`, `PBT_STARTSIZE`, `PBT_MAXSIZE`,
+`PBT_SEARCHSTEPS`, `PBT_SHRINKTIME`, `PBT_FAILURES`, `PBT_NOSAVE` and
+`PBT_V`. A variable sets every package of a module, as in
+`PBT_CHECKS=1000 go test ./...`, where a `-pbt.*` flag fails in each test
+binary that does not link pbt. The precedence is: built-in default, then
+environment variable, then flag on the command line, then option. To tell
+a flag that someone set from a flag at its default, pbt wraps the values
+of the ten flags and records each successful `Set`. It does not call
+`flag.Visit`: that function walks the map that `flag.Set` writes for every
+flag of the program, so a `Check` would race with a test that sets a flag
+of its own. A wrapped value keeps what programs read from a flag value:
+`Get`, `IsBoolFlag` for the two boolean flags, and the `Type` that
+github.com/spf13/pflag asks for. Package flag names the argument of a flag
+in the help text after its type only for its own values, so the usage of
+each of the eight wrapped flags that take a value names the argument:
+`number`, `size`, `seed` or `duration`. The
 book's `rebar3 proper -n`, `-p` and `--start_size` map to `-pbt.checks`,
 `go test -run` and `-pbt.startsize`.
 
@@ -919,7 +938,8 @@ the module path to `go.ymotongpoo.com/pbt/v2`.
 
 The first eight decisions date from 2026-10-31, the next five from
 2026-11-24, the next five from 2026-11-25, the next four from 2026-12-04,
-the next three from 2026-12-05 and the last one from 2026-12-27.
+the next three from 2026-12-05, the next one from 2026-12-27 and the last
+one from 2026-12-30.
 
 | Item | Decision |
 | --- | --- |
@@ -949,6 +969,7 @@ the next three from 2026-12-05 and the last one from 2026-12-27.
 | Go expressions of draws | `go` and `go_reason` on top-level draws in JSON reports, written when `Draw` returns; predeclared scalars and unnamed containers of them; saved files unchanged; no scaffold exporter |
 | Discarded replay of a saved case | `HealthStale` reports it; no separate check. `CheckHealth()` without arguments leaves it a warning, and `saved_cases[].stale` stays the comparison of the draws |
 | The test deadline | Shrinking and the causality analysis stop at one cap for each run, the deadline of the TB minus `clamp(left / 10, 1s, 10s)`, and the case found so far is saved and reported with a `HealthShrink` note. The search does not end early, the unshrunk case is not saved before the shrink, and `report/v1` gets no field |
+| Environment variables | Ten variables, `PBT_<NAME>` for the flags `-pbt.checks`, `-pbt.seed`, `-pbt.budget`, `-pbt.startsize`, `-pbt.maxsize`, `-pbt.searchsteps`, `-pbt.shrinktime`, `-pbt.failures`, `-pbt.nosave` and `-pbt.v`: the flags that fit a setting for a whole module. `-pbt.replay`, `-pbt.json`, `-pbt.observe`, `-pbt.coverage`, `-pbt.causality` and the health flags have none. pbt reads the variables when `Check` builds its configuration and never at initialization, because `go test` records for its cache only the variables that a test reads after the tests start. Built-in default, then variable, then flag on the command line, then option; a flag on the command line wins also with its default value. The value of each of the ten flags records that someone set the flag; pbt does not call `flag.Visit`, which races with a concurrent `flag.Set`. A value that does not parse fails the `Check`, also when a flag or an option overrides the setting; a value that parses and breaks a rule of its setting fails as the flag does. `CheckFails` ignores the variables of the search flags that it ignores |
 
 Two items from the review before v0.1.0 stay open.
 

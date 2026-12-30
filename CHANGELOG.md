@@ -32,9 +32,41 @@ minor version may change the API.
   commands and generate the operations that follow. It explains how
   `Length` affects coverage and why the fixed commands remain after
   shrinking (#30).
+- pbt reads ten environment variables, so that one setting covers
+  `go test ./...` in a module where some test binaries do not link pbt
+  and reject a `-pbt.*` flag: `PBT_CHECKS`, `PBT_SEED`, `PBT_BUDGET`,
+  `PBT_STARTSIZE`, `PBT_MAXSIZE`, `PBT_SEARCHSTEPS`, `PBT_SHRINKTIME`,
+  `PBT_FAILURES`, `PBT_NOSAVE` and `PBT_V`. Each has the name and the
+  syntax of its flag, `PBT_<NAME>` for `-pbt.<name>`, and an unset or
+  empty variable has no effect. An option wins over a flag, and a flag on
+  the command line wins over the variable, also when the flag has its
+  default value. A value that pbt cannot parse fails every `Check`,
+  `CheckFails` and `CheckExists` with a line such as
+  `[pbt] PBT_CHECKS="ten": invalid integer`, also when a flag or an option
+  overrides the setting. A value that breaks a rule of its setting, such
+  as `PBT_CHECKS=0`, fails as the same value of the flag does.
+  `CheckFails` ignores the variables of the search flags that it ignores.
+  pbt reads the variables when a `Check` starts, so `go test` caches a
+  result together with their values. The `reproduce:` line carries
+  `-pbt.checks`, `-pbt.startsize`, `-pbt.maxsize` and `-pbt.searchsteps`
+  for a value that a variable gave and the test used, and for such a
+  value that is the default when the variable is set, so that the command
+  gives the same search in a shell that still has the variable. The other
+  flags have no variable (#19).
 
 ### Changed
 
+- The help text of a test binary, which `go test -args -help` prints,
+  names the argument of six flags after its meaning and no longer after
+  its Go type: `-pbt.checks number` where it was `-pbt.checks int`. The
+  names are `number` for `-pbt.checks`, `-pbt.failures` and
+  `-pbt.searchsteps`, `size` for `-pbt.startsize` and `-pbt.maxsize`, and
+  `seed` for `-pbt.seed`. `-pbt.budget` and `-pbt.shrinktime` keep the
+  name `duration`, and their descriptions now include `as a duration`.
+  The other descriptions and all defaults are the same. pbt now records
+  in the values of these flags that someone set them, so that a flag wins
+  over its environment variable, and package flag names a type only for
+  its own flag values (#19).
 - `Check` and `CheckFails` keep a counterexample when the deadline of
   `go test -timeout` nears. Until now the timeout panic could arrive while
   pbt shrank a failure, and the report, the saved case and the JSON line
