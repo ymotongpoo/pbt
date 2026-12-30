@@ -30,7 +30,17 @@ func TestLogPositions(t *testing.T) {
 		t.Fatal(err)
 	}
 	cmd := exec.CommandContext(t.Context(), exe, "-test.run=^TestLogPositionChild$", "-test.v")
-	cmd.Env = append(os.Environ(), logPositionChild+"=1")
+	// The child gets none of the PBT_* variables of the parent: a setting
+	// from the shell of a developer would change what the scenarios log.
+	// Windows does not tell the case of a name apart, so neither does the
+	// filter. The marker comes last.
+	cmd.Env = nil
+	for _, kv := range os.Environ() {
+		if len(kv) < 4 || !strings.EqualFold(kv[:4], "PBT_") {
+			cmd.Env = append(cmd.Env, kv)
+		}
+	}
+	cmd.Env = append(cmd.Env, logPositionChild+"=1")
 	// An empty directory, so that no saved case under testdata/pbt of the
 	// package is replayed in place of a scenario.
 	cmd.Dir = t.TempDir()

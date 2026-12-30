@@ -148,10 +148,33 @@ func setReportFlag(t *testing.T, flag *int, value int) {
 	t.Cleanup(func() { *flag = old })
 }
 
+// suiteVariables lists the environment variables that pbt reads, in the
+// order in which it reports an invalid value.
+var suiteVariables = []string{
+	"PBT_CHECKS", "PBT_SEED", "PBT_BUDGET", "PBT_STARTSIZE", "PBT_MAXSIZE",
+	"PBT_SEARCHSTEPS", "PBT_SHRINKTIME", "PBT_FAILURES", "PBT_NOSAVE", "PBT_V",
+}
+
+// clearSuiteEnv unsets the variables that pbt reads until the test ends, so
+// that the shell of a developer does not change the result. A test that
+// gives a flag variable a value needs it: a variable wins over a flag that
+// the command line did not set.
+func clearSuiteEnv(t *testing.T) {
+	t.Helper()
+	for _, name := range suiteVariables {
+		t.Setenv(name, "") // registers the cleanup that restores the variable
+		if err := os.Unsetenv(name); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 // setSearchFlags gives the flags that the reproduce command can carry
 // known values, so that flags passed to go test do not change the result.
+// It clears the variables of pbt for the same reason.
 func setSearchFlags(t *testing.T, checks, startSize, maxSize, search, failures int) {
 	t.Helper()
+	clearSuiteEnv(t)
 	setReportFlag(t, flagChecks, checks)
 	setReportFlag(t, flagStartSize, startSize)
 	setReportFlag(t, flagMaxSize, maxSize)
