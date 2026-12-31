@@ -81,14 +81,18 @@ func (k FailureKind) String() string {
 // The search uses [Seed](1) and the usual defaults unless opts override
 // them. CheckFails ignores -pbt.seed, -pbt.checks, -pbt.startsize,
 // -pbt.maxsize, -pbt.searchsteps, -pbt.budget, -pbt.failures and
-// -pbt.coverage. An explicit [CoverageGuided] still enables coverage guidance.
-// Shrink time, causality, health checks, verbosity, JSON reports and
-// observations follow the same options and flags as [Check].
+// -pbt.coverage. It also ignores the environment variables of the first
+// seven: PBT_SEED, PBT_CHECKS, PBT_STARTSIZE, PBT_MAXSIZE, PBT_SEARCHSTEPS,
+// PBT_BUDGET and PBT_FAILURES. An explicit [CoverageGuided] still enables
+// coverage guidance. Shrink time, causality, health checks, verbosity, JSON
+// reports and observations follow the same options, flags and variables as
+// [Check]: PBT_SHRINKTIME and PBT_V apply. A value that does not parse in
+// any variable that [Check] lists is a configuration error.
 //
 // CheckFails never saves or reads counterexample files. [TestdataDir],
-// [NoSave], [NoReplay], [ReplayFile], -pbt.nosave and -pbt.replay have
-// no effect. Stability replay and shrinking still run in memory. The
-// reproduction command runs the test without any -pbt.* flags.
+// [NoSave], [NoReplay], [ReplayFile], -pbt.nosave, PBT_NOSAVE and
+// -pbt.replay have no effect. Stability replay and shrinking still run in
+// memory. The reproduction command runs the test without any -pbt.* flags.
 func CheckFails(tb TB, prop Property, opts ...Option) []Failure {
 	tb.Helper()
 	var failures []Failure

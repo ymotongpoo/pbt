@@ -33,16 +33,21 @@ func (r *runner) reproduceCommand(path string) string {
 		command += " -pbt.replay=" + shellQuote(path)
 	} else {
 		command += fmt.Sprintf(" -pbt.seed=0x%x", r.cfg.seed)
-		// Test options apply again on rerun. Only repeat effective non-default flags.
-		addFlag := func(name string, effective, flagValue, defaultValue int) {
-			if effective == flagValue && flagValue != defaultValue {
+		// Test options apply again on rerun, so repeat a setting only when
+		// the run used the value that the flag or the variable gave. A value
+		// equal to the default is repeated too when the variable is set: the
+		// command then gives the same run in a shell that still has the
+		// variable, where a flag wins over it.
+		suite := r.cfg.suite
+		addFlag := func(name string, effective, suiteValue, defaultValue int, envSet bool) {
+			if effective == suiteValue && (suiteValue != defaultValue || envSet) {
 				command += fmt.Sprintf(" -pbt.%s=%d", name, effective)
 			}
 		}
-		addFlag("checks", r.cfg.checks, *flagChecks, defaultChecks)
-		addFlag("startsize", r.cfg.startSize, *flagStartSize, defaultStartSize)
-		addFlag("maxsize", r.cfg.maxSize, *flagMaxSize, defaultMaxSize)
-		addFlag("searchsteps", r.cfg.search, *flagSearch, defaultSearchSteps)
+		addFlag("checks", r.cfg.checks, suite.checks, defaultChecks, suite.envChecks)
+		addFlag("startsize", r.cfg.startSize, suite.startSize, defaultStartSize, suite.envStartSize)
+		addFlag("maxsize", r.cfg.maxSize, suite.maxSize, defaultMaxSize, suite.envMaxSize)
+		addFlag("searchsteps", r.cfg.search, suite.search, defaultSearchSteps, suite.envSearch)
 	}
 	if r.cfg.maxFailures > 1 {
 		command += fmt.Sprintf(" -pbt.failures=%d", r.cfg.maxFailures)

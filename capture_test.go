@@ -162,6 +162,7 @@ func TestCheckFailsGiveUpAfterFailure(t *testing.T) {
 }
 
 func TestCheckFailsSummary(t *testing.T) {
+	clearSuiteEnv(t)
 	old := *flagV
 	defer func() { *flagV = old }()
 	*flagV = false

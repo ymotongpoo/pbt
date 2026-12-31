@@ -56,14 +56,14 @@ func drawForAll[V any](t *T, g Gen[V]) V {
 
 var (
 	flagCausality    = flag.Int("pbt.causality", 0, "continuations per prefix for causality analysis of the first failure (0 disables)")
-	flagFailures     = flag.Int("pbt.failures", 1, "maximum number of distinct failures pbt.Check reports")
-	flagChecks       = flag.Int("pbt.checks", defaultChecks, "number of test cases pbt.Check runs per property")
-	flagSeed         = flag.Uint64("pbt.seed", 0, "seed of the random number generator used by pbt.Check (0 picks one at random)")
-	flagStartSize    = flag.Int("pbt.startsize", defaultStartSize, "size parameter of the first test case")
-	flagMaxSize      = flag.Int("pbt.maxsize", defaultMaxSize, "size parameter the test cases grow up to")
-	flagShrinkTime   = flag.Duration("pbt.shrinktime", defaultShrink, "time budget for shrinking a failing test case")
+	flagFailures     = flag.Int("pbt.failures", 1, "maximum `number` of distinct failures pbt.Check reports")
+	flagChecks       = flag.Int("pbt.checks", defaultChecks, "`number` of test cases pbt.Check runs per property")
+	flagSeed         = flag.Uint64("pbt.seed", 0, "`seed` of the random number generator used by pbt.Check (0 picks one at random)")
+	flagStartSize    = flag.Int("pbt.startsize", defaultStartSize, "`size` parameter of the first test case")
+	flagMaxSize      = flag.Int("pbt.maxsize", defaultMaxSize, "`size` parameter the test cases grow up to")
+	flagShrinkTime   = flag.Duration("pbt.shrinktime", defaultShrink, "time budget for shrinking a failing test case, as a `duration`")
 	flagNoSave       = flag.Bool("pbt.nosave", false, "do not save failing test cases under testdata/pbt")
-	flagSearch       = flag.Int("pbt.searchsteps", defaultSearchSteps, "number of steps of a targeted search (a property that calls Maximize or Minimize)")
+	flagSearch       = flag.Int("pbt.searchsteps", defaultSearchSteps, "`number` of steps of a targeted search (a property that calls Maximize or Minimize)")
 	flagCoverage     = flag.Bool("pbt.coverage", false, "guide pbt.Check with live block coverage (requires go test -cover)")
 	flagV            = flag.Bool("pbt.v", false, "verbose output from pbt.Check")
 	flagReplay       = flag.String("pbt.replay", "", "path of a saved test case that pbt.Check replays before searching")
@@ -73,7 +73,9 @@ var (
 )
 
 // Option adjusts how [Check], [CheckFails] and [CheckExists] run a property.
-// Options take precedence over the -pbt.* command-line flags.
+// Options take precedence over the -pbt.* command-line flags, and a flag on
+// the command line takes precedence over the PBT_* environment variable of
+// the same setting, which [Check] lists.
 type Option func(*config)
 
 type config struct {
@@ -103,6 +105,7 @@ type config struct {
 	warnHealth   map[HealthCheck]bool
 	checkHealth  map[HealthCheck]bool
 	ignoreHealth map[HealthCheck]bool
+	suite        suiteSettings // the settings before the options, for the reproduce command
 }
 
 // Checks sets the number of passing test cases Check requires.
@@ -201,26 +204,28 @@ func SearchSteps(n int) Option { return func(c *config) { c.search = n } }
 func ReportLimit(chars int) Option { return func(c *config) { c.valueLimit = chars } }
 
 func newConfig(opts []Option) (config, error) {
+	suite, envErr := readSuiteSettings()
 	c := config{
 		causality:   *flagCausality,
-		maxFailures: *flagFailures,
-		checks:      *flagChecks,
-		seed:        *flagSeed,
-		hasSeed:     *flagSeed != 0,
-		startSize:   *flagStartSize,
-		maxSize:     *flagMaxSize,
+		maxFailures: suite.maxFailures,
+		checks:      suite.checks,
+		seed:        suite.seed,
+		hasSeed:     suite.seed != 0,
+		startSize:   suite.startSize,
+		maxSize:     suite.maxSize,
 		observe:     *flagObserve,
 		reportJSON:  *flagJSON,
-		budget:      *flagBudget,
-		shrinkTime:  *flagShrinkTime,
-		noSave:      *flagNoSave,
+		budget:      suite.budget,
+		shrinkTime:  suite.shrinkTime,
+		noSave:      suite.noSave,
 		testdata:    defaultTestdata,
-		verbose:     *flagV,
-		search:      *flagSearch,
+		verbose:     suite.verbose,
+		search:      suite.search,
 		coverage:    *flagCoverage,
 		valueLimit:  defaultValueLimit,
 		reportDepth: defaultReportDepth,
 		replayFile:  *flagReplay,
+		suite:       suite,
 	}
 	var flagErr error
 	if *flagWarnHealth != "" {
@@ -253,6 +258,11 @@ func newConfig(opts []Option) (config, error) {
 	}
 	for _, o := range opts {
 		o(&c)
+	}
+	// A variable or a health flag that does not parse is an error also when
+	// an option overrides its setting.
+	if envErr != nil {
+		return c, envErr
 	}
 	if flagErr != nil {
 		return c, flagErr
@@ -290,6 +300,21 @@ func newConfig(opts []Option) (config, error) {
 // configured number of cases with sizes growing from the start size to the
 // maximum. On failure it shrinks the input, saves it, and reports every
 // value the property drew together with the command to reproduce the run.
+//
+// Ten settings also have an environment variable, named after the flag in
+// upper case: PBT_CHECKS, PBT_SEED, PBT_BUDGET, PBT_STARTSIZE, PBT_MAXSIZE,
+// PBT_SEARCHSTEPS, PBT_SHRINKTIME, PBT_FAILURES, PBT_NOSAVE and PBT_V. A
+// variable sets every package of a module, as in PBT_CHECKS=1000 go test
+// ./..., where a test binary that does not link pbt rejects a -pbt.* flag.
+// A setting takes its value from an [Option], else from the flag when the
+// command line gives it, else from the variable. A variable has the syntax
+// of its flag, and an unset or empty one has no effect. A value that does
+// not parse fails the test, also when a flag or an option overrides the
+// setting. Check reads the variables in every call and not at
+// initialization, so go test caches a result together with their values.
+// The other flags have no variable. The help text of the test binary,
+// which go test -args -help prints, shows the built-in defaults of the
+// flags and not the variables.
 //
 // When tb has a method Deadline() (time.Time, bool), as *testing.T has, and
 // it reports a deadline, the one that go test -timeout sets, Check keeps

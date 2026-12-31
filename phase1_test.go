@@ -12,6 +12,7 @@ import (
 )
 
 func TestStatsAreLogged(t *testing.T) {
+	clearSuiteEnv(t)
 	tb := &fakeTB{name: "TestStats"}
 	Check(tb, func(t *T) {
 		x := IntRange(0, 9).Draw(t, "x")
@@ -31,6 +32,7 @@ func TestStatsAreLogged(t *testing.T) {
 }
 
 func TestCoverWarnsOrFails(t *testing.T) {
+	clearSuiteEnv(t)
 	impossible := func(t *T) {
 		x := IntRange(0, 9).Draw(t, "x")
 		t.Cover(x > 100, 50, "huge")

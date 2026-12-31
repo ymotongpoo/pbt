@@ -92,6 +92,7 @@ func TestBudgetReplayAndShrink(t *testing.T) {
 }
 
 func TestBudgetDisabledAndCaseLimit(t *testing.T) {
+	clearSuiteEnv(t)
 	var sequences [2][]int
 	for i := range sequences {
 		tb := &fakeTB{}

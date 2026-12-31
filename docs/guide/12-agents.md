@@ -117,7 +117,7 @@ Measure the distribution with [Classify, Cover and CheckCoverage](02-distributio
 
 Before trusting a pass, plant a bug and confirm that the property fails for the expected reason. Pass the implementation as a parameter, as [`queueProperty(newQueue)`](05-stateful.md#reading-a-failure) does. Keep the bug in test code. The leaky queue is a mutant that wraps the real queue and changes only how it closes a ticket. Try at least one mutant per oracle. A passing property is weak evidence until you show that its oracle can catch a bug.
 
-Keep the check in the suite with [`CheckFails`](04-properties.md#expecting-a-failure). It fails the test when no case fails. Otherwise it returns the shrunk counterexamples and reports no error for them. It saves nothing under `testdata/pbt`, and it ignores `-pbt.seed` and the other search flags. The test therefore asserts on the same counterexample in every run of the suite.
+Keep the check in the suite with [`CheckFails`](04-properties.md#expecting-a-failure). It fails the test when no case fails. Otherwise it returns the shrunk counterexamples and reports no error for them. It saves nothing under `testdata/pbt`, and it ignores `-pbt.seed` and the other search flags, and their environment variables. These settings for the whole suite therefore do not change the cases that `CheckFails` generates. A shorter shrink time can still change the counterexample that it returns.
 
 Any failing case meets the expectation of `CheckFails`, including a panic in the mutant or in the test code. Check the `Kind` of the failure and its messages, so that the test passes only for the cause that you planted. For the leaky queue, that cause is the postcondition of `open`:
 
@@ -229,7 +229,7 @@ base=$(git merge-base BASE HEAD)
 git diff --diff-filter=DR --name-status "$base" HEAD -- ':(glob)**/testdata/pbt/**'
 ```
 
-Next, run each package whose test binary links pbt, and write one report per package. A test binary that does not link pbt rejects the `-pbt.*` flags, so `go test ./...` with these flags fails in a module that has other tests. `go test` runs each test binary in its package directory, so give `-pbt.json` an absolute path.
+Next, run each package whose test binary links pbt, and write one report per package. A test binary that does not link pbt rejects the `-pbt.*` flags, so `go test ./...` with these flags fails in a module that has other tests. A run that needs no report per package can set the whole module with the [environment variables](04-properties.md#environment-variables) instead, as in `PBT_SEED=1 PBT_NOSAVE=true go test ./...`. `go test` runs each test binary in its package directory, so give `-pbt.json` an absolute path.
 
 If `go list` fails, `pbt_packages` discards its partial output and returns its status, so a package that does not load stops the step. A pipeline into `awk` would return the status of `awk` and run no package, or only the packages that `go list` printed before it failed. The loops assign the list to a variable before they use it, because a loop over `$(...)` ignores the status of the command inside, even under `set -e` and `pipefail`. `pbt_packages` also fails when no test binary links pbt. A failing `go test` prints a line and does not stop `run_reports`, because the report records a failing property; a package that does not build leaves no report.
 

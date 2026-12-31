@@ -8,12 +8,13 @@ import (
 	"time"
 )
 
-var flagBudget = flag.Duration("pbt.budget", 0, "time budget for searching for cases (0 means unlimited)")
+var flagBudget = flag.Duration("pbt.budget", 0, "time budget for searching for cases, as a `duration` (0 means unlimited)")
 
 // Budget limits the elapsed search time of [Check], [CheckFails] and
 // [CheckExists]. Zero disables the limit. Negative durations are invalid.
-// The -pbt.budget flag sets the default for Check and CheckExists.
-// CheckFails uses no time limit unless given Budget explicitly.
+// The -pbt.budget flag or the PBT_BUDGET environment variable sets the
+// default for Check and CheckExists. CheckFails ignores both and uses no
+// time limit unless given Budget explicitly.
 // The clock starts after saved-case replay. The runner checks the budget
 // before each new case, including discards, extended CheckCoverage runs
 // and targeted SearchSteps. A running case is allowed to finish, so Budget

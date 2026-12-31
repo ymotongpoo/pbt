@@ -98,6 +98,7 @@ func TestCheckFailsBudget(t *testing.T) {
 }
 
 func TestCheckFailsOutputFlags(t *testing.T) {
+	clearSuiteEnv(t)
 	path, dir := *flagJSON, *flagObserve
 	shrink, verbose := *flagShrinkTime, *flagV
 	defer func() {
@@ -141,6 +142,7 @@ func TestCheckFailsHealthFlag(t *testing.T) {
 }
 
 func TestCheckFailsFailureLimit(t *testing.T) {
+	clearSuiteEnv(t)
 	setReportFlag(t, flagFailures, 3)
 	for _, tt := range []struct {
 		name string
@@ -167,6 +169,7 @@ func TestCheckFailsFailureLimit(t *testing.T) {
 }
 
 func TestCheckFailsNeverReadsOrSavesCases(t *testing.T) {
+	clearSuiteEnv(t)
 	oldReplay, oldNoSave := *flagReplay, *flagNoSave
 	defer func() { *flagReplay, *flagNoSave = oldReplay, oldNoSave }()
 	*flagNoSave = false

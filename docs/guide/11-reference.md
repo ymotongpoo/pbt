@@ -52,7 +52,7 @@ A test whose name ends in `Mutant` runs a property against a planted bug and is 
 
 ## Flags at a glance
 
-Each command tests the package in the current directory. See [Options and flags](04-properties.md#options-and-flags) for why `./...` fails with these flags when a test binary of the module does not link pbt.
+Each command tests the package in the current directory, except the last one, which tests every package under the current directory. See [Options and flags](04-properties.md#options-and-flags) for why `./...` fails with these flags when a test binary of the module does not link pbt. The [environment variables](04-properties.md#environment-variables) are the way to set every package of a module: ten of the flags have one.
 
 ```text
 go test -pbt.checks=1000          # more cases
@@ -72,4 +72,5 @@ go test -pbt.v                    # rerun command at the start, summaries and sh
 go test -pbt.json=runs.jsonl      # one JSON line per run
 go test -pbt.observe=observations # OpenPBTStats files for Tyche
 go test -cover -coverpkg=./... -pbt.coverage # guide with live block coverage
+PBT_CHECKS=1000 go test ./...     # one setting for every package, by environment variable
 ```

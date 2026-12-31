@@ -83,6 +83,7 @@ func (f *fakeTB) checkPosition(msg string) {
 }
 
 func TestMain(m *testing.M) {
+	suiteChildBeforeParse()
 	code := m.Run()
 	positionViolations.Lock()
 	if len(positionViolations.lines) > 0 {
@@ -225,6 +226,7 @@ func TestVerboseStartRandomSeed(t *testing.T) {
 }
 
 func TestNoStartLine(t *testing.T) {
+	clearSuiteEnv(t)
 	verbose := *flagV
 	defer func() { *flagV = verbose }()
 	*flagV = false

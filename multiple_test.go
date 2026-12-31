@@ -147,6 +147,7 @@ func TestMultipleFailureHealthNotes(t *testing.T) {
 }
 
 func TestMaxFailuresFlagAndExistsIgnore(t *testing.T) {
+	clearSuiteEnv(t)
 	old := *flagFailures
 	*flagFailures = 2
 	defer func() { *flagFailures = old }()
