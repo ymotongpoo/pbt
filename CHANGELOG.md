@@ -5,7 +5,7 @@ The notable changes of pbt are recorded here. The format follows
 [Semantic Versioning](https://semver.org/) with a major version of 0, so a
 minor version may change the API.
 
-## Unreleased
+## 0.9.0 - 2027-01-01
 
 ### Added
 
@@ -78,9 +78,10 @@ minor version may change the API.
   the deadline minus a reserve of a tenth of the time that is left, at
   least 1 second and at most 10 seconds. Shrinking tries no candidate
   after the cap, also under `MaxFailures`, where every failure shares the
-  cap. pbt then saves and reports the case found so far, and the
-  `HealthShrink` note reads `shrinking stopped after N steps: the test
-  deadline is near; raise go test -timeout to leave time for shrinking`.
+  cap. `Check` then saves and reports the best case so far. `CheckFails`
+  returns it without saving it. The `HealthShrink` note reads
+  `shrinking stopped after N steps: the test deadline is near; raise
+  go test -timeout to leave time for shrinking`.
   The analysis of `Causality` stops at the cap too and reports `skipped:
   the test deadline is near`. `CheckExists` shrinks its witness against
   the same cap, so a witness can be less shrunk than before; the test
