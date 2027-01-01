@@ -137,7 +137,8 @@ Each item links to the chapter of the guide that explains it.
   package `format` ([Standard formats][ch10]).
 
 The flags and options of a run are in the table of
-[Options and flags][flags].
+[Options and flags][flags]. [Running properties in CI][ch13] shows how to
+check pull requests, schedule longer searches and replay failures locally.
 
 ## Testing a project with a coding agent
 
@@ -212,5 +213,6 @@ the change, and the description must say what that person did.
 [ch10]: https://go.ymotongpoo.com/pbt/guide/10-formats
 [ch11]: https://go.ymotongpoo.com/pbt/guide/11-reference
 [ch12]: https://go.ymotongpoo.com/pbt/guide/12-agents
+[ch13]: https://go.ymotongpoo.com/pbt/guide/13-ci
 [flags]: https://go.ymotongpoo.com/pbt/guide/04-properties#options-and-flags
 [checkfails]: https://go.ymotongpoo.com/pbt/guide/04-properties#expecting-a-failure

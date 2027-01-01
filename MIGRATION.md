@@ -89,6 +89,9 @@ rapid and pbt differ in three ways that a CI job can depend on.
   between cases, and leave room in `-timeout` for shrinking, which
   `-pbt.shrinktime` bounds for each failure (30 seconds by default).
 
+See [Running properties in CI](https://go.ymotongpoo.com/pbt/guide/13-ci)
+for a pull request check, a nightly search and the files to keep on failure.
+
 ## Generators
 
 | rapid | pbt |

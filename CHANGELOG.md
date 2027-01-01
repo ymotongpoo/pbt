@@ -53,6 +53,9 @@ minor version may change the API.
   value that is the default when the variable is set, so that the command
   gives the same search in a shell that still has the variable. The other
   flags have no variable (#19).
+- Chapter 13 of the guide shows how to run properties on pull requests
+  and on a schedule, save reports and replay failures locally. It includes
+  a Bash script and a GitHub Actions workflow (#21).
 
 ### Changed
 
