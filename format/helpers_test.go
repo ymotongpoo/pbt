@@ -8,6 +8,7 @@ import (
 	"hash/fnv"
 	"slices"
 	"testing"
+	"time"
 
 	"go.ymotongpoo.com/pbt"
 )
@@ -48,6 +49,12 @@ func checkValid[V any](t *testing.T, g pbt.Gen[V], check func(V) string) {
 	}
 }
 
+// The coverage thresholds assume the default size range and a full run.
+func coverageOptions(checks int) []pbt.Option {
+	return []pbt.Option{pbt.Seed(1), pbt.Checks(checks), pbt.Sizes(1, 42),
+		pbt.Budget(0), pbt.NoSave(), pbt.CheckCoverage()}
+}
+
 // minimalOf returns the counterexample Check reports for a property that
 // fails when fails holds.
 func minimalOf[V any](t *testing.T, g pbt.Gen[V], fails func(V) bool) V {
@@ -65,7 +72,8 @@ func minimalWithSeed[V any](t *testing.T, g pbt.Gen[V], fails func(V) bool, seed
 		if fails(v) {
 			pt.Fail()
 		}
-	}, pbt.Seed(seed), pbt.Checks(2000), pbt.NoSave())
+	}, pbt.Seed(seed), pbt.Checks(2000), pbt.Sizes(1, 42), pbt.MaxFailures(1),
+		pbt.Budget(0), pbt.ShrinkTime(30*time.Second), pbt.NoSave())
 	if !found {
 		t.Fatalf("%s: no counterexample with seed %d", g, seed)
 	}

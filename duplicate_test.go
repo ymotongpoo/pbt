@@ -12,6 +12,7 @@ import (
 )
 
 func TestHealthDuplicateOptions(t *testing.T) {
+	defaultFlags(t)
 	prop := func(pt *T) { Bool().Draw(pt, "b") }
 	for _, tc := range []struct {
 		name       string
@@ -96,6 +97,7 @@ func TestDistinctInputKeyAndBound(t *testing.T) {
 }
 
 func TestHealthDuplicateExcludesOtherPhases(t *testing.T) {
+	defaultFlags(t)
 	for _, phase := range []string{"replay", "discards", "targeted", "shrink"} {
 		t.Run(phase, func(t *testing.T) {
 			opts := []Option{Checks(19), Sizes(1, 1), WarnHealth(HealthDuplicate)}
@@ -176,6 +178,7 @@ func TestHealthDuplicatePreservesChoicesAndOtherDiagnostics(t *testing.T) {
 }
 
 func TestHealthDuplicateFlags(t *testing.T) {
+	defaultFlags(t)
 	for _, name := range []string{"duplicate", "HealthDuplicate", "DUPLICATE"} {
 		got, err := parseHealthChecks(name, false)
 		if err != nil || !slices.Equal(got, []HealthCheck{HealthDuplicate}) || HealthDuplicate.String() != "HealthDuplicate" {

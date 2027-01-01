@@ -15,6 +15,7 @@ import (
 )
 
 func TestCheckFailsSharedReport(t *testing.T) {
+	defaultFlags(t)
 	path := filepath.Join(t.TempDir(), "report.jsonl")
 	tb := &fakeTB{name: t.Name()}
 	fail := func(pt *T) { pt.Error("broken") }

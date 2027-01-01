@@ -50,7 +50,7 @@ func setFlagVar[V any](t *testing.T, p *V, v V) {
 // a test sees.
 func suiteDefaults(t *testing.T) {
 	t.Helper()
-	clearSuiteEnv(t)
+	defaultFlags(t)
 	commandLine(t)
 	setFlagVar(t, flagCoverage, false)
 	setFlagVar(t, flagCausality, 0)
@@ -60,16 +60,6 @@ func suiteDefaults(t *testing.T) {
 	setFlagVar(t, flagIgnoreHealth, "")
 	setFlagVar(t, flagJSON, "")
 	setFlagVar(t, flagObserve, "")
-	setFlagVar(t, flagChecks, defaultChecks)
-	setFlagVar(t, flagSeed, 0)
-	setFlagVar(t, flagBudget, 0)
-	setFlagVar(t, flagStartSize, defaultStartSize)
-	setFlagVar(t, flagMaxSize, defaultMaxSize)
-	setFlagVar(t, flagSearch, defaultSearchSteps)
-	setFlagVar(t, flagShrinkTime, defaultShrink)
-	setFlagVar(t, flagFailures, 1)
-	setFlagVar(t, flagNoSave, false)
-	setFlagVar(t, flagV, false)
 }
 
 // flagOf returns the name of the flag of a variable: PBT_<NAME> belongs to

@@ -109,6 +109,7 @@ func TestStringMatchingPanics(t *testing.T) {
 }
 
 func TestStringMatchingDiscardsUnsatisfiableAssertions(t *testing.T) {
+	defaultFlags(t)
 	cfg, _ := newConfig([]Option{Seed(1), Checks(10), NoSave()})
 	r := &runner{tb: nopTB{}, prop: func(pt *T) { StringMatching(`a\bb`).Draw(pt, "s") }, cfg: cfg}
 	if _, _, err := r.search(); err == nil || !strings.Contains(err.Error(), "satisfied the assertions") {

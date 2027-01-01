@@ -14,7 +14,7 @@ func counterexample(t *testing.T, prop Property, opts ...Option) *T {
 	t.Helper()
 	cfg, err := newConfig(append([]Option{Seed(20261031), Checks(2000),
 		Sizes(defaultStartSize, defaultMaxSize), SearchSteps(defaultSearchSteps),
-		MaxFailures(1), NoSave()}, opts...))
+		MaxFailures(1), Budget(0), ShrinkTime(defaultShrink), NoSave()}, opts...))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -293,6 +293,7 @@ func TestPanicIsACounterexample(t *testing.T) {
 }
 
 func TestAssumeGivesUp(t *testing.T) {
+	defaultFlags(t)
 	cfg, _ := newConfig([]Option{Seed(1), Checks(10), NoSave()})
 	r := &runner{tb: t, prop: func(t *T) { t.Assume(false) }, cfg: cfg}
 	if _, _, err := r.search(); err == nil {
@@ -301,6 +302,7 @@ func TestAssumeGivesUp(t *testing.T) {
 }
 
 func TestSizeGrows(t *testing.T) {
+	defaultFlags(t)
 	var sizes []int
 	cfg, _ := newConfig([]Option{Seed(1), Checks(5), Sizes(3, 42), NoSave()})
 	r := &runner{tb: t, prop: func(t *T) { sizes = append(sizes, Sized(func(size int) Gen[int] { return Just(size) }).Draw(t, "")) }, cfg: cfg}
@@ -313,6 +315,7 @@ func TestSizeGrows(t *testing.T) {
 }
 
 func TestSeedIsDeterministic(t *testing.T) {
+	defaultFlags(t)
 	draw := func() []int {
 		var xs []int
 		cfg, _ := newConfig([]Option{Seed(7), Checks(20), NoSave()})

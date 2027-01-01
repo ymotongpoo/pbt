@@ -21,6 +21,7 @@ func healthOutput(tb *fakeTB) string {
 }
 
 func TestHealthFilterDiscards(t *testing.T) {
+	defaultFlags(t)
 	for _, mode := range []string{"Assume", "Skip", "SkipNow", "Skipf"} {
 		t.Run(mode, func(t *testing.T) {
 			n := 0
@@ -80,6 +81,7 @@ func TestHealthFilterValuesAndOptions(t *testing.T) {
 }
 
 func TestHealthGaveUpBreakdown(t *testing.T) {
+	defaultFlags(t)
 	tb := healthRun(func(pt *T) { Filter(Int(), func(int) bool { return false }).Draw(pt, "") }, Checks(2))
 	out := healthOutput(tb)
 	for _, want := range []string{"gave up after 21 discarded", "Filter(Int()) (21 discards)"} {
@@ -91,6 +93,7 @@ func TestHealthGaveUpBreakdown(t *testing.T) {
 }
 
 func TestHealthLarge(t *testing.T) {
+	defaultFlags(t)
 	g := Custom("huge", func(pt *T) int {
 		for range healthLargeChoices + 1 {
 			pt.draw(1, plainMeta, modeUniform)
@@ -106,6 +109,7 @@ func TestHealthLarge(t *testing.T) {
 }
 
 func TestHealthSlow(t *testing.T) {
+	defaultFlags(t)
 	g := Custom("slow", func(*T) int { time.Sleep(11 * time.Millisecond); return 1 })
 	tb := healthRun(func(pt *T) { g.Draw(pt, "") }, Checks(100), CheckHealth())
 	out := healthOutput(tb)
@@ -293,6 +297,7 @@ func TestHealthNotCollectedOutsideCheck(t *testing.T) {
 }
 
 func TestHealthNestingLimitSource(t *testing.T) {
+	defaultFlags(t)
 	var g Gen[int]
 	g = Custom("recursive", func(pt *T) int { return g.Draw(pt, "") })
 	tb := healthRun(func(pt *T) { g.Draw(pt, "") }, Checks(1))
@@ -302,6 +307,7 @@ func TestHealthNestingLimitSource(t *testing.T) {
 }
 
 func TestHealthFailureIdentityAndSingleBreakdown(t *testing.T) {
+	defaultFlags(t)
 	if got := failureIdentity("/tmp/path/property_test.go:123"); got != "was at property_test.go:123" {
 		t.Fatal(got)
 	}

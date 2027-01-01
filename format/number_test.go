@@ -107,5 +107,5 @@ func TestNumberCoverage(t *testing.T) {
 		pt.Cover(b[9] == 'X', 4, "ISBN X")
 		pt.Classify(b[9] == 'X', "ISBN X")
 		pt.Classify(a[:3] == "979", "979 prefix")
-	}, pbt.Seed(1), pbt.Checks(4000), pbt.CheckCoverage(), pbt.NoSave())
+	}, coverageOptions(4000)...)
 }

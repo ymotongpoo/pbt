@@ -232,6 +232,7 @@ func TestAnyShrinksToZero(t *testing.T) {
 }
 
 func TestSetupAndTeardown(t *testing.T) {
+	defaultFlags(t)
 	setups, teardowns := 0, 0
 	Check(t, func(t *T) {
 		Int().Draw(t, "x")
@@ -298,6 +299,7 @@ func TestBytesN(t *testing.T) {
 }
 
 func TestCoverCountsACaseOnce(t *testing.T) {
+	defaultFlags(t)
 	cfg, _ := newConfig([]Option{Seed(1), Checks(50), NoSave()})
 	r := &runner{tb: nopTB{}, prop: func(t *T) {
 		x := IntRange(0, 9).Draw(t, "x")

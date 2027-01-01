@@ -406,6 +406,7 @@ func TestReplayFileAndNoReplay(t *testing.T) {
 }
 
 func TestReplayFileDiscarded(t *testing.T) {
+	defaultFlags(t)
 	path := filepath.Join(t.TempDir(), "case")
 	if err := os.WriteFile(path, encodeCase(&T{}), 0o644); err != nil {
 		t.Fatal(err)

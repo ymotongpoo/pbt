@@ -407,7 +407,7 @@ func TestDeadlineReserve(t *testing.T) {
 
 // *testing.T has the method that Check looks for.
 func TestDeadlineOfTestingT(t *testing.T) {
-	clearSuiteEnv(t) // a budget for the whole module would end the run of the sleeping cases
+	defaultFlags(t) // a suite budget would end the run of the sleeping cases
 	want, wantOK := t.Deadline()
 	if got, ok := testDeadline(t); ok != wantOK || !got.Equal(want) {
 		t.Fatal(got, ok)

@@ -13,6 +13,7 @@ import (
 )
 
 func TestCausalityNamesTransitionAndArguments(t *testing.T) {
+	defaultReportSettings(t)
 	broken := false
 	transitions := func(state string) []fsm.Transition {
 		switch state {

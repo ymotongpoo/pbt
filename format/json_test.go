@@ -32,7 +32,7 @@ func TestJSON(t *testing.T) {
 		pt.Cover(strings.ContainsAny(s, "eE") && regexp.MustCompile(`[0-9][eE]`).MatchString(s), 5, "exponent")
 		pt.Cover(bigInt.MatchString(s), 1, "integer beyond 64 bits")
 		pt.Cover(strings.ContainsAny(s, "\n\t\r"), 5, "white space other than spaces")
-	}, pbt.Seed(1), pbt.Checks(2000), pbt.NoSave(), pbt.CheckCoverage())
+	}, coverageOptions(2000)...)
 	shrinksTo(t, JSON(), always, "null")
 }
 
@@ -152,7 +152,7 @@ func TestIJSON(t *testing.T) {
 		pt.Cover(strings.Contains(s, `\u`), 10, `\u escape`)
 		pt.Cover(regexp.MustCompile(`\\u[dD][89abAB]`).MatchString(s), 1, "escaped surrogate pair")
 		pt.Cover(regexp.MustCompile(`[0-9][eE]`).MatchString(s), 5, "exponent")
-	}, pbt.Seed(1), pbt.Checks(2000), pbt.NoSave(), pbt.CheckCoverage())
+	}, coverageOptions(2000)...)
 	shrinksTo(t, IJSON(), always, "[]", "{}")
 	for _, s := range []string{`{"a":1,"a":2}`, `["\ud800"]`, `["\udc00\ud800"]`, `1`, `[9007199254740993]`, `["\ufdd0"]`} {
 		if checkIJSON(s) == "" {

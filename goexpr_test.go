@@ -288,6 +288,7 @@ func TestReportJSONGoExpressions(t *testing.T) {
 }
 
 func TestReportJSONGoExpressionsWitnessAndReplay(t *testing.T) {
+	defaultFlags(t)
 	path := filepath.Join(t.TempDir(), "report.jsonl")
 	CheckExists(&fakeTB{name: t.Name()}, func(pt *T) { Just(uint8(200)).Draw(pt, "b") },
 		ReportJSON(path), Seed(1), Checks(1), ShrinkTime(0))

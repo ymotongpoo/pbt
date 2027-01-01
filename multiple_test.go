@@ -74,6 +74,7 @@ func TestMultipleFailureDefaultUnchanged(t *testing.T) {
 }
 
 func TestShrinkDiscoversAnotherFailure(t *testing.T) {
+	defaultFlags(t)
 	cfg, _ := newConfig([]Option{Seed(1), MaxFailures(2), NoSave()})
 	r := &runner{tb: &fakeTB{name: "slip"}, cfg: cfg, health: newHealthStats(), prop: func(pt *T) {
 		x := IntRange(0, 100).Draw(pt, "x")
@@ -98,6 +99,7 @@ func TestShrinkDiscoversAnotherFailure(t *testing.T) {
 }
 
 func TestMultipleFailureBudgetAndExists(t *testing.T) {
+	defaultFlags(t)
 	calls := 0
 	tb := healthRun(func(pt *T) {
 		if pt.rng != nil {
@@ -169,6 +171,7 @@ func TestMaxFailuresFlagAndExistsIgnore(t *testing.T) {
 // A failed stability replay must not bypass the shrinker, even when no
 // random seed would reliably reproduce the scheduler's decision.
 func TestFlakyFailureStillShrinks(t *testing.T) {
+	defaultFlags(t)
 	calls := 0
 	cfg, _ := newConfig([]Option{Seed(1), NoSave()})
 	r := &runner{tb: &fakeTB{}, cfg: cfg, health: newHealthStats(), prop: func(pt *T) {

@@ -73,7 +73,7 @@ func TestRFC3986URI(t *testing.T) {
 		pt.Cover(strings.Contains(s, "[V"), 1, "IPvFuture with an upper-case V")
 		pt.Cover(regexp.MustCompile(`:\d{6,}`).MatchString(s), 1, "port of six digits or more")
 		pt.Cover(regexp.MustCompile(`%(?:[0-9][a-f]|[a-f][0-9A-F]|[A-F][a-f])`).MatchString(s), 2, "percent-encoding in mixed or lower case")
-	}, pbt.Seed(1), pbt.Checks(2000), pbt.NoSave(), pbt.CheckCoverage())
+	}, coverageOptions(2000)...)
 	shrinksTo(t, RFC3986URI(), always, uriTargets("http")...)
 	shrinksTo(t, RFC3986URI(), func(s string) bool { return strings.HasPrefix(s, "http://") },
 		"http://a", "http://", "http://0.0.0.0", "http://[::]", "http://[v0.a]")
@@ -102,7 +102,7 @@ func TestRFC3986Reference(t *testing.T) {
 		s := RFC3986Reference().Draw(pt, "s")
 		pt.Cover(!uriRe.MatchString(s), 30, "relative")
 		pt.Cover(strings.HasPrefix(s, "//"), 5, "network-path reference")
-	}, pbt.Seed(1), pbt.Checks(2000), pbt.NoSave(), pbt.CheckCoverage())
+	}, coverageOptions(2000)...)
 	shrinksTo(t, RFC3986Reference(), always, append(uriTargets("http"), "//a", "/", "a", "", "//", "//0.0.0.0", "//[::]", "//[v0.a]")...)
 }
 
@@ -127,7 +127,7 @@ func TestURL(t *testing.T) {
 		pt.Cover(u.RawQuery != "", 20, "query")
 		pt.Cover(strings.Contains(u.Host, "["), 5, "IPv6 host")
 		pt.Cover(strings.Contains(s, "%"), 10, "percent-encoded")
-	}, pbt.Seed(1), pbt.Checks(2000), pbt.NoSave(), pbt.CheckCoverage())
+	}, coverageOptions(2000)...)
 	shrinksTo(t, URL(), always, "http://a", "http://0.0.0.0", "http://[::]")
 }
 

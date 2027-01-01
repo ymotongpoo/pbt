@@ -111,7 +111,7 @@ func TestRFC4291IPv6(t *testing.T) {
 		pt.Cover(!strings.Contains(s, "::"), 10, "not compressed")
 		pt.Cover(strings.Contains(s, "."), 10, "embedded IPv4")
 		pt.Cover(regexp.MustCompile(`(^|:)0[0-9a-fA-F]`).MatchString(s), 10, "leading zero")
-	}, pbt.Seed(1), pbt.Checks(2000), pbt.NoSave(), pbt.CheckCoverage())
+	}, coverageOptions(2000)...)
 	shrinksTo(t, RFC4291IPv6(), always, "::")
 }
 
@@ -137,7 +137,7 @@ func TestMAC(t *testing.T) {
 		pt.Cover(strings.Contains(s, "-"), 10, "hyphens")
 		pt.Cover(strings.Contains(s, "."), 5, "dots")
 		pt.Cover(strings.ContainsAny(s, "ABCDEF"), 5, "upper case")
-	}, pbt.Seed(1), pbt.Checks(1000), pbt.NoSave(), pbt.CheckCoverage())
+	}, coverageOptions(1000)...)
 	shrinksTo(t, MAC(), always, "00:00:00:00:00:00")
 }
 
@@ -165,7 +165,7 @@ func TestHostname(t *testing.T) {
 			long = long || len(l) == 63
 		}
 		pt.Cover(long, 3, "label of 63 characters")
-	}, pbt.Seed(1), pbt.Checks(2000), pbt.NoSave(), pbt.CheckCoverage())
+	}, coverageOptions(2000)...)
 	shrinksTo(t, Hostname(), always, "a")
 	checkValid(t, RFC1035Domain(), func(s string) string {
 		if !domainRe.MatchString(s) || len(s) > 253 {
@@ -175,6 +175,6 @@ func TestHostname(t *testing.T) {
 	})
 	pbt.Check(t, func(pt *pbt.T) {
 		pt.Cover(strings.Count(RFC1035Domain().Draw(pt, "s"), ".") >= 5, 3, "six labels or more")
-	}, pbt.Seed(1), pbt.Checks(2000), pbt.NoSave(), pbt.CheckCoverage())
+	}, coverageOptions(2000)...)
 	shrinksTo(t, RFC1035Domain(), always, "a")
 }

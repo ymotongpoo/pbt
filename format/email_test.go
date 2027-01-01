@@ -69,7 +69,7 @@ func TestEmail(t *testing.T) {
 		pt.Cover(strings.Contains(local, "+"), 5, "plus")
 		pt.Cover(len(local) == 64, 2, "64-character local part")
 		pt.Cover(strings.ContainsAny(s, upper), 20, "upper case")
-	}, pbt.Seed(1), pbt.Checks(2000), pbt.NoSave(), pbt.CheckCoverage())
+	}, coverageOptions(2000)...)
 	shrinksTo(t, Email(), always, "a@a.aa")
 }
 
@@ -83,7 +83,7 @@ func TestHTMLEmail(t *testing.T) {
 	pbt.Check(t, func(pt *pbt.T) {
 		local, _ := splitAddr(HTMLEmail().Draw(pt, "s"))
 		pt.Cover(strings.HasPrefix(local, ".") || strings.HasSuffix(local, ".") || strings.Contains(local, ".."), 2, "dots RFC 5322 forbids")
-	}, pbt.Seed(1), pbt.Checks(2000), pbt.NoSave(), pbt.CheckCoverage())
+	}, coverageOptions(2000)...)
 	shrinksTo(t, HTMLEmail(), always, "a@a")
 }
 
@@ -125,7 +125,7 @@ func TestRFC5321Mailbox(t *testing.T) {
 		pt.Cover(strings.HasPrefix(domain, "[") && !strings.Contains(domain, ":"), 5, "IPv4 literal")
 		pt.Cover(regexp.MustCompile(`[\[.:]0\d`).MatchString(domain), 1, "leading zero in an octet")
 		pt.Cover(!strings.HasPrefix(domain, "[") && regexp.MustCompile(`(^|\.)\d[^.]*$`).MatchString(domain), 2, "last label starting with a digit")
-	}, pbt.Seed(1), pbt.Checks(2000), pbt.NoSave(), pbt.CheckCoverage())
+	}, coverageOptions(2000)...)
 	var all []string
 	for _, l := range []string{"a", `""`} {
 		for _, d := range []string{"a", "[0.0.0.0]", "[IPv6:::]"} {
@@ -150,7 +150,7 @@ func TestRFC5322AddrSpec(t *testing.T) {
 		pt.Cover(m != nil && len(m[1]) > 64, 2, "unquoted local part beyond 64 characters")
 		pt.Cover(strings.Contains(s, "@["), 10, "domain literal")
 		pt.Cover(regexp.MustCompile("@[a-zA-Z0-9.-]*[!#$%&'*+/=?^_`{|}~]").MatchString(s), 5, "atext beyond host names in the domain")
-	}, pbt.Seed(1), pbt.Checks(2000), pbt.NoSave(), pbt.CheckCoverage())
+	}, coverageOptions(2000)...)
 	var all []string
 	for _, l := range []string{"a", `""`} {
 		for _, d := range []string{"a", "[]", "[0.0.0.0]", "[IPv6:::]"} {

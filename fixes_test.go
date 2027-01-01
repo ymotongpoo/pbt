@@ -111,6 +111,7 @@ func TestParallelBranchCountIsCapped(t *testing.T) {
 }
 
 func TestFailureBeatsDiscard(t *testing.T) {
+	defaultFlags(t)
 	tb := &fakeTB{name: "TestFailureBeatsDiscard"}
 	Check(tb, func(t *T) {
 		Int().Draw(t, "x")
@@ -123,6 +124,7 @@ func TestFailureBeatsDiscard(t *testing.T) {
 }
 
 func TestCleanupsRunToCompletion(t *testing.T) {
+	defaultFlags(t)
 	ran := 0
 	tb := &fakeTB{name: "TestCleanups"}
 	Check(tb, func(t *T) {

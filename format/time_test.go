@@ -80,7 +80,7 @@ func TestRFC3339(t *testing.T) {
 		pt.Cover(m[2] == "02" && m[3] == "29", 1, "February 29")
 		pt.Cover(m[1] == "0000", 1, "year 0000")
 		pt.Cover(m[1] == "9999", 1, "year 9999")
-	}, pbt.Seed(1), pbt.Checks(2000), pbt.NoSave(), pbt.CheckCoverage())
+	}, coverageOptions(2000)...)
 	shrinksTo(t, RFC3339(), always, "1970-01-01T00:00:00Z", "1972-06-30T23:59:60Z")
 }
 
@@ -141,7 +141,7 @@ func TestRFC3339FullDateAndTime(t *testing.T) {
 	})
 	pbt.Check(t, func(pt *pbt.T) {
 		pt.Cover(strings.Contains(RFC3339FullTime().Draw(pt, "s"), ":60"), 2, "leap second")
-	}, pbt.Seed(1), pbt.Checks(1000), pbt.NoSave(), pbt.CheckCoverage())
+	}, coverageOptions(1000)...)
 	shrinksTo(t, RFC3339FullDate(), always, "1970-01-01")
 	shrinksTo(t, RFC3339FullTime(), always, "00:00:00Z", "23:59:60Z")
 }
@@ -161,7 +161,7 @@ func TestTimeUsesGoLayouts(t *testing.T) {
 		s := Time(time.RFC3339).Draw(pt, "s")
 		pt.Cover(strings.HasSuffix(s, "Z"), 10, "UTC")
 		pt.Cover(!strings.HasSuffix(s, "Z"), 50, "offset")
-	}, pbt.Seed(1), pbt.Checks(1000), pbt.NoSave(), pbt.CheckCoverage())
+	}, coverageOptions(1000)...)
 	shrinksTo(t, Time(time.RFC1123), always, "Thu, 01 Jan 1970 00:00:00 UTC")
 }
 
@@ -191,7 +191,7 @@ func TestISO8601Duration(t *testing.T) {
 		pt.Cover(strings.Contains(s, "T"), 30, "time part")
 		pt.Cover(strings.Contains(s, ","), 3, "decimal comma")
 		pt.Cover(strings.Count(s, "M") == 2, 1, "months and minutes")
-	}, pbt.Seed(1), pbt.Checks(2000), pbt.NoSave(), pbt.CheckCoverage())
+	}, coverageOptions(2000)...)
 	shrinksTo(t, ISO8601Duration(), always, "P0W", "P0D")
 }
 
@@ -209,7 +209,7 @@ func TestRFC3339Duration(t *testing.T) {
 		pt.Cover(strings.ContainsAny(s, "Hh") && strings.ContainsAny(s, "Ss"), 3, "hours to seconds")
 		pt.Cover(regexp.MustCompile(`(^|[^0-9])0[0-9]`).MatchString(s), 5, "leading zero")
 		pt.Cover(strings.ContainsAny(s, "ptwymdhs"), 20, "lower-case designator")
-	}, pbt.Seed(1), pbt.Checks(2000), pbt.NoSave(), pbt.CheckCoverage())
+	}, coverageOptions(2000)...)
 	shrinksTo(t, RFC3339Duration(), always, "P0W", "P0Y", "PT0H")
 }
 
@@ -272,7 +272,7 @@ func TestHTTPDate(t *testing.T) {
 		pt.Cover(rfc850Re.MatchString(s), 15, "RFC 850")
 		pt.Cover(ascRe.MatchString(s), 15, "asctime")
 		pt.Cover(strings.Contains(s, ":60 "), 2, "leap second")
-	}, pbt.Seed(1), pbt.Checks(1000), pbt.NoSave(), pbt.CheckCoverage())
+	}, coverageOptions(1000)...)
 	shrinksTo(t, HTTPDate(), always, "Thu, 01 Jan 1970 00:00:00 GMT")
 	shrinksTo(t, RFC9110HTTPDate(), always, "Thu, 01 Jan 1970 00:00:00 GMT", "Saturday, 01-Jan-00 00:00:00 GMT",
 		"Thu Jan  1 00:00:00 1970", "Fri, 30 Jun 1972 23:59:60 GMT")
@@ -367,7 +367,7 @@ func TestRFC5322DateTime(t *testing.T) {
 		pt.Cover(strings.Contains(s, "("), 5, "comment")
 		pt.Cover(strings.Contains(s, ":60"), 2, "leap second")
 		pt.Cover(strings.Contains(s, "-0000"), 3, "-0000")
-	}, pbt.Seed(1), pbt.Checks(2000), pbt.NoSave(), pbt.CheckCoverage())
+	}, coverageOptions(2000)...)
 	shrinksTo(t, RFC5322DateTime(), always, "1 Jan 1970 00:00 +0000", "30 Jun 1972 23:59:60 +0000")
 }
 

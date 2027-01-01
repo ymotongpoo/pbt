@@ -161,6 +161,7 @@ func formatDraws(t *T) string {
 }
 
 func TestReportLimitCutsLongValues(t *testing.T) {
+	defaultFlags(t)
 	tb := &fakeTB{name: "TestLimit"}
 	Check(tb, func(t *T) {
 		s := StringOfN(Just('x'), 5000, 5000).Draw(t, "s")

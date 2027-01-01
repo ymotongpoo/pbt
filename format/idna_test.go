@@ -215,7 +215,7 @@ func TestIDNACoverage(t *testing.T) {
 			pt.Cover(strings.ContainsAny(s, set), 5, set)
 		}
 		pt.Cover(strings.ContainsAny(s, "abcdefghijklmnopqrstuvwxyz0123456789"), 30, "mixed ASCII and Unicode")
-	}, pbt.Seed(1), pbt.Checks(3000), pbt.CheckCoverage(), pbt.NoSave())
+	}, coverageOptions(3000)...)
 }
 
 func TestIDNALengthBoundaries(t *testing.T) {

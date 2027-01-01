@@ -32,7 +32,7 @@ func TestSemVer(t *testing.T) {
 		pt.Cover(strings.Contains(m[4], "."), 10, "multiple pre-release identifiers")
 		pt.Cover(regexp.MustCompile(`(^|\.)[0-9]+($|\.)`).MatchString(m[4]), 5, "numeric pre-release")
 		pt.Cover(strings.ContainsAny(m[4], "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-"), 10, "alphanumeric pre-release")
-	}, pbt.Seed(1), pbt.Checks(2000), pbt.NoSave(), pbt.CheckCoverage())
+	}, coverageOptions(2000)...)
 	if s := minimalOf(t, g, always); s != "0.0.0" {
 		t.Errorf("minimum %q", s)
 	}

@@ -194,6 +194,7 @@ func TestStaleMapsAndTruncation(t *testing.T) {
 }
 
 func TestStaleSurvivesGenerationError(t *testing.T) {
+	defaultFlags(t)
 	for _, maxFailures := range []int{1, 2} {
 		dir, _ := savedStaleFixture(t)
 		calls := 0
@@ -341,6 +342,7 @@ func TestStaleDiscardedReplayNote(t *testing.T) {
 }
 
 func TestStaleDiscardedReplayPaths(t *testing.T) {
+	defaultFlags(t)
 	dir, saved := savedStaleFixture(t)
 	match := staleProperty(0, false)
 	expired := func(pt *T) { match(pt); pt.Skip("expired") }
