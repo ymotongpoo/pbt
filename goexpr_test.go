@@ -224,6 +224,23 @@ func TestGoExprLiterals(t *testing.T) {
 	}
 }
 
+// Sorting a map literal can compare the two keys in either order.
+func TestCompareBoolKeys(t *testing.T) {
+	for _, tc := range []struct {
+		a, b bool
+		want int
+	}{
+		{false, false, 0},
+		{false, true, -1},
+		{true, false, 1},
+		{true, true, 0},
+	} {
+		if got := compareKeys(reflect.ValueOf(tc.a), reflect.ValueOf(tc.b)); got != tc.want {
+			t.Errorf("compareKeys(%t, %t) = %d, want %d", tc.a, tc.b, got, tc.want)
+		}
+	}
+}
+
 func TestGoExprRoundTrip(t *testing.T) {
 	finite := Filter(AnyFloat64(), func(f float64) bool {
 		return !math.IsNaN(f) && !math.IsInf(f, 0) && !(f == 0 && math.Signbit(f))
