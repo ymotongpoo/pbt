@@ -14,6 +14,7 @@ import (
 )
 
 func TestBudgetSearch(t *testing.T) {
+	defaultFlags(t)
 	for _, mode := range []string{"plain", "statistics", "targeted", "coverage", "exists", "failures", "discards"} {
 		t.Run(mode, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
@@ -64,6 +65,7 @@ func TestBudgetSearch(t *testing.T) {
 }
 
 func TestBudgetReplayAndShrink(t *testing.T) {
+	defaultFlags(t)
 	synctest.Test(t, func(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "case")
 		if err := os.WriteFile(path, []byte(persistHeader+"\nsize 1\nchoices\n9\n"), 0o600); err != nil {
@@ -92,7 +94,7 @@ func TestBudgetReplayAndShrink(t *testing.T) {
 }
 
 func TestBudgetDisabledAndCaseLimit(t *testing.T) {
-	clearSuiteEnv(t)
+	defaultFlags(t)
 	var sequences [2][]int
 	for i := range sequences {
 		tb := &fakeTB{}

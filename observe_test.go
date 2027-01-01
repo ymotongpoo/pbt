@@ -194,6 +194,7 @@ func TestObservationsCollectCallOrder(t *testing.T) {
 	}
 }
 func TestObservationsFailuresShrinksAndReplay(t *testing.T) {
+	defaultFlags(t)
 	dir := t.TempDir()
 	saved := t.TempDir()
 	reportPath := filepath.Join(t.TempDir(), "run.jsonl")

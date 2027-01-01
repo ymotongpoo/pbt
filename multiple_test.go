@@ -21,6 +21,7 @@ func multipleBugs(t *T) {
 }
 
 func TestMultipleFailuresShrinkSaveReplay(t *testing.T) {
+	defaultFlags(t)
 	dir := t.TempDir()
 	tb := &fakeTB{name: "two"}
 	opts := []Option{Seed(1), MaxFailures(2), TestdataDir(dir)}
@@ -59,6 +60,7 @@ func TestMultipleFailuresShrinkSaveReplay(t *testing.T) {
 }
 
 func TestMultipleFailureDefaultUnchanged(t *testing.T) {
+	defaultFlags(t)
 	a, b := &fakeTB{name: "one"}, &fakeTB{name: "one"}
 	Check(a, multipleBugs, Seed(1), NoSave(), NoReplay())
 	Check(b, multipleBugs, Seed(1), NoSave(), NoReplay(), MaxFailures(1))
@@ -125,6 +127,7 @@ func TestMultipleFailureBudgetAndExists(t *testing.T) {
 }
 
 func TestMultipleFailureHealthNotes(t *testing.T) {
+	defaultFlags(t)
 	attempts := 0
 	tb := healthRun(func(pt *T) {
 		attempts++
@@ -147,7 +150,7 @@ func TestMultipleFailureHealthNotes(t *testing.T) {
 }
 
 func TestMaxFailuresFlagAndExistsIgnore(t *testing.T) {
-	clearSuiteEnv(t)
+	defaultFlags(t)
 	old := *flagFailures
 	*flagFailures = 2
 	defer func() { *flagFailures = old }()

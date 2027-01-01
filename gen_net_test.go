@@ -83,6 +83,7 @@ func TestAddrInPanics(t *testing.T) {
 }
 
 func TestAddressesCoverSpecialBlocks(t *testing.T) {
+	defaultFlags(t)
 	Check(t, func(pt *T) {
 		a := IPv4().Draw(pt, "a")
 		pt.Cover(a.IsPrivate(), 3, "private")
@@ -136,6 +137,7 @@ func TestAddressesShrink(t *testing.T) {
 }
 
 func TestHardwareAddr(t *testing.T) {
+	defaultFlags(t)
 	forArbitraryChoices(t, HardwareAddr(), 3000, func(mac net.HardwareAddr) string {
 		if len(mac) != 6 && len(mac) != 8 {
 			return "length is not 6 or 8"

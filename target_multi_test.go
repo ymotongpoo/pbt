@@ -11,6 +11,7 @@ import (
 )
 
 func TestTargetedSeedPin(t *testing.T) {
+	defaultFlags(t)
 	h := sha256.New()
 	tb := &fakeTB{name: "pin"}
 	Check(tb, func(pt *T) {
@@ -35,6 +36,7 @@ func oppositeObjectives(pt *T) {
 }
 
 func TestSeveralObjectivesReachTheirOptima(t *testing.T) {
+	defaultFlags(t)
 	tb := healthRun(oppositeObjectives, SearchSteps(500))
 	out := healthOutput(tb)
 	for _, want := range []string{"best high = 100", "best low = 0"} {
@@ -55,6 +57,7 @@ func TestSeveralObjectivesReachTheirOptima(t *testing.T) {
 }
 
 func TestSeveralObjectivesExist(t *testing.T) {
+	defaultFlags(t)
 	tb := &fakeTB{name: "exists"}
 	CheckExists(tb, func(pt *T) {
 		x := IntRange(0, 100).Draw(pt, "x")
@@ -92,6 +95,7 @@ func TestObjectivesMissingFromCaseAreNotAdopted(t *testing.T) {
 }
 
 func TestSeveralInteriorOptima(t *testing.T) {
+	defaultFlags(t)
 	tb := healthRun(func(pt *T) {
 		x := IntRange(0, 200000).Draw(pt, "x")
 		pt.Maximize("left", -float64(max(x-50000, 50000-x)))

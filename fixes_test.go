@@ -88,6 +88,7 @@ type parallelError struct{ s string }
 func (e *parallelError) Error() string { return e.s }
 
 func TestParallelDiscardIsRaisedOnTheMainGoroutine(t *testing.T) {
+	defaultFlags(t)
 	skip := Just(Command{Name: "skip",
 		Run: func(Env) any { panic(discardTest{reason: "not applicable"}) }})
 	cfg, _ := newConfig([]Option{Seed(1), Checks(5), NoSave()})
@@ -220,6 +221,7 @@ func TestUninitializedCommandGeneratorIsRejected(t *testing.T) {
 }
 
 func TestAsAnyWidens(t *testing.T) {
+	defaultFlags(t)
 	g := OneOf(AsAny(Int()), AsAny(String()))
 	ints, strs := 0, 0
 	Check(t, func(t *T) {
@@ -271,6 +273,7 @@ func TestSizeZeroMeansEmptyCollections(t *testing.T) {
 }
 
 func TestAnyFloat64CoversTheSpecialValues(t *testing.T) {
+	defaultFlags(t)
 	var nan, posInf, negInf, finite int
 	Check(t, func(t *T) {
 		switch f := AnyFloat64().Draw(t, "f"); {

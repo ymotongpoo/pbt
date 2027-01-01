@@ -69,6 +69,7 @@ func TestHealthStaleReplayPaths(t *testing.T) {
 }
 
 func TestHealthStaleOptions(t *testing.T) {
+	defaultFlags(t)
 	dir, path := savedStaleFixture(t)
 	for _, tc := range []struct {
 		name       string

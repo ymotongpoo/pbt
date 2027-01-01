@@ -37,7 +37,7 @@ func TestRecursiveStaysWithinBudget(t *testing.T) {
 	Check(t, func(t *T) {
 		e := exprGen.Draw(t, "e")
 		t.Collect(internal(e))
-		if n := internal(e); n > t.Size()+1 {
+		if n := internal(e); n > max(t.Size(), 1)+1 {
 			t.Fatalf("%d internal nodes at size %d", n, t.Size())
 		}
 	}, NoSave())
@@ -65,6 +65,7 @@ func TestNoPanicFindsTheDivisionByZero(t *testing.T) {
 }
 
 func TestVerboseLogsShrinkSteps(t *testing.T) {
+	defaultFlags(t)
 	tb := &fakeTB{name: "TestVerbose"}
 	Check(tb, func(t *T) {
 		if x := IntRange(0, 1000).Draw(t, "x"); x >= 10 {

@@ -26,6 +26,7 @@ func walkDistance(steps []int) int {
 var step = Frequency(Weighted[int]{Weight: 1, Gen: Just(-1)}, Weighted[int]{Weight: 1, Gen: Just(1)})
 
 func TestTargetedSearchFindsFarWalks(t *testing.T) {
+	defaultFlags(t)
 	tb := &fakeTB{name: "TestTargeted"}
 	Check(tb, func(t *T) {
 		steps := SliceOf(step).Draw(t, "steps")
@@ -44,6 +45,7 @@ func TestTargetedSearchFindsFarWalks(t *testing.T) {
 }
 
 func TestMinimizeHomesInOnAValue(t *testing.T) {
+	defaultFlags(t)
 	tb := &fakeTB{name: "TestMinimize"}
 	Check(tb, func(t *T) {
 		x := IntRange(0, 100000).Draw(t, "x")
@@ -58,6 +60,7 @@ func TestMinimizeHomesInOnAValue(t *testing.T) {
 }
 
 func TestTargetedPassLogsTheBest(t *testing.T) {
+	defaultFlags(t)
 	tb := &fakeTB{name: "TestTargetedPass"}
 	Check(tb, func(t *T) {
 		x := IntRange(0, 100).Draw(t, "x")
@@ -73,6 +76,7 @@ func TestTargetedPassLogsTheBest(t *testing.T) {
 }
 
 func TestCheckExistsFindsAndShrinksAWitness(t *testing.T) {
+	defaultFlags(t)
 	tb := &fakeTB{name: "TestExists"}
 	CheckExists(tb, func(t *T) {
 		x := IntRange(0, 1000).Draw(t, "x")
@@ -103,6 +107,7 @@ func TestCheckExistsReportsMissingWitness(t *testing.T) {
 }
 
 func TestCheckExistsWithGuidance(t *testing.T) {
+	defaultFlags(t)
 	tb := &fakeTB{name: "TestExistsTargeted"}
 	CheckExists(tb, func(t *T) {
 		steps := SliceOf(step).Draw(t, "steps")

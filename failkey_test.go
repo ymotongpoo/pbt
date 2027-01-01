@@ -28,6 +28,7 @@ func twoBugs(t *T) {
 }
 
 func TestShrinkKeepsTheFailureIdentity(t *testing.T) {
+	defaultFlags(t)
 	panics, asserts := 0, 0
 	for seed := uint64(1); seed <= 40; seed++ {
 		cfg, _ := newConfig([]Option{Seed(seed), Sizes(42, 42), Checks(100), NoSave()})
@@ -105,6 +106,7 @@ func lineOf(key string) string { return key[strings.LastIndex(key, ":"):] }
 // A stateful property has one key per check and command, so that a failing
 // postcondition of one command cannot shrink into a panic of another.
 func TestStatefulFailuresHaveTheirOwnIdentity(t *testing.T) {
+	defaultFlags(t)
 	var errWrong = errors.New("wrong count")
 	cfg, _ := newConfig([]Option{Seed(3), NoSave()})
 	r := &runner{tb: nopTB{}, prop: func(t *T) {

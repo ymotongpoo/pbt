@@ -80,6 +80,7 @@ func savedFiles(t *testing.T, dir, name string) []string {
 // cap, then saves the case and writes both reports. ReportJSON and
 // Observations wrap the TB, which must not hide its deadline.
 func TestDeadlineCapsShrink(t *testing.T) {
+	defaultFlags(t)
 	for _, mode := range []string{"plain", "json", "observations"} {
 		t.Run(mode, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
@@ -141,6 +142,7 @@ func TestDeadlineCapsShrink(t *testing.T) {
 // the stability replay still runs, no candidate does, and the case found is
 // saved and reported.
 func TestDeadlineNearAtFailure(t *testing.T) {
+	defaultFlags(t)
 	synctest.Test(t, func(t *testing.T) {
 		dir := t.TempDir()
 		jsonPath := filepath.Join(dir, "report.jsonl")
@@ -177,6 +179,7 @@ func TestDeadlineNearAtFailure(t *testing.T) {
 // A TB without Deadline, one that reports no deadline and one whose deadline
 // is far away shrink alike: ShrinkTime is the limit and the reason.
 func TestDeadlineAbsentOrFar(t *testing.T) {
+	defaultFlags(t)
 	synctest.Test(t, func(t *testing.T) {
 		run := func(wrap func(*fakeTB) TB) (string, int) {
 			tb := &fakeTB{name: "same"}
@@ -207,6 +210,7 @@ func TestDeadlineAbsentOrFar(t *testing.T) {
 // for the second identity would be later, since the reserve is a share of
 // the time left, and would let its shrink run.
 func TestDeadlineMultipleFailuresShareCap(t *testing.T) {
+	defaultFlags(t)
 	synctest.Test(t, func(t *testing.T) {
 		dir := t.TempDir()
 		start := time.Now()
@@ -253,6 +257,7 @@ func TestDeadlineMultipleFailuresShareCap(t *testing.T) {
 }
 
 func TestDeadlineCapsWitnessShrink(t *testing.T) {
+	defaultFlags(t)
 	synctest.Test(t, func(t *testing.T) {
 		run := func(tb TB) int {
 			calls := 0
@@ -284,6 +289,7 @@ func nearDeadlineTB(name string) *deadlineTB {
 }
 
 func TestDeadlineSkipsCausality(t *testing.T) {
+	defaultFlags(t)
 	const header = "causality (8 continuations per prefix, seed 0x1):"
 	const skipped = "[pbt]   skipped: the test deadline is near"
 	check := func(out string) {
@@ -330,6 +336,7 @@ func TestDeadlineSkipsCausality(t *testing.T) {
 
 // The reasons that cost no execution keep their lines and come first.
 func TestDeadlineKeepsOtherCausalitySkips(t *testing.T) {
+	defaultFlags(t)
 	tb := nearDeadlineTB("draws")
 	Check(tb, func(pt *T) {
 		Int().Draw(pt, "x")
@@ -344,6 +351,7 @@ func TestDeadlineKeepsOtherCausalitySkips(t *testing.T) {
 // The cap passes between two prefixes: the analysis stops there and the
 // report drops the rates it has measured.
 func TestDeadlineStopsCausalityBetweenPrefixes(t *testing.T) {
+	defaultFlags(t)
 	synctest.Test(t, func(t *testing.T) {
 		calls := 0
 		start := time.Now()

@@ -84,6 +84,7 @@ func TestForAllDrawsHaveNoSite(t *testing.T) {
 }
 
 func TestCallsiteReport(t *testing.T) {
+	defaultFlags(t)
 	tb := &fakeTB{name: "callsite"}
 	Check(tb, func(pt *T) {
 		n := IntRange(5, 10).Draw(pt, "")

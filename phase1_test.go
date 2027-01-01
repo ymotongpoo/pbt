@@ -13,7 +13,7 @@ import (
 )
 
 func TestStatsAreLogged(t *testing.T) {
-	clearSuiteEnv(t)
+	defaultFlags(t)
 	tb := &fakeTB{name: "TestStats"}
 	Check(tb, func(t *T) {
 		x := IntRange(0, 9).Draw(t, "x")
@@ -33,7 +33,7 @@ func TestStatsAreLogged(t *testing.T) {
 }
 
 func TestCoverWarnsOrFails(t *testing.T) {
-	clearSuiteEnv(t)
+	defaultFlags(t)
 	impossible := func(t *T) {
 		x := IntRange(0, 9).Draw(t, "x")
 		t.Cover(x > 100, 50, "huge")
@@ -268,6 +268,7 @@ func TestIntRangeToward(t *testing.T) {
 }
 
 func TestOnFailRunsForTheReport(t *testing.T) {
+	defaultFlags(t)
 	tb := &fakeTB{name: "TestOnFail"}
 	calls := 0
 	Check(tb, func(t *T) {
@@ -330,6 +331,7 @@ func TestCoverRejectsSharesOutsideTheRange(t *testing.T) {
 // Under CheckCoverage the run grows until the share is decided, and fails
 // when it stays undecided.
 func TestCheckCoverageRunsUntilDecided(t *testing.T) {
+	defaultFlags(t)
 	// 60% of the cases hit the label and 50% are required: 20 cases cannot
 	// decide it, but a few hundred can. SampledFrom draws uniformly at every
 	// size, unlike IntRange, which favors small values in small cases.

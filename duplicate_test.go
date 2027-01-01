@@ -138,6 +138,7 @@ func TestHealthDuplicateExcludesOtherPhases(t *testing.T) {
 }
 
 func TestHealthDuplicatePreservesChoicesAndOtherDiagnostics(t *testing.T) {
+	defaultFlags(t)
 	var baseline [][]uint64
 	for i, opts := range [][]Option{nil, {WarnHealth(HealthDuplicate)}, {CheckHealth(HealthDuplicate)}, {IgnoreHealth(HealthDuplicate)}} {
 		var got [][]uint64

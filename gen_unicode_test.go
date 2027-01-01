@@ -51,6 +51,7 @@ func TestRuneInNamesAndShrinks(t *testing.T) {
 }
 
 func TestRuneInCoversSmallScripts(t *testing.T) {
+	defaultFlags(t)
 	Check(t, func(pt *T) {
 		r := RuneIn(unicode.Han, unicode.Hiragana, unicode.Katakana).Draw(pt, "r")
 		pt.Cover(unicode.Is(unicode.Hiragana, r), 5, "hiragana")
