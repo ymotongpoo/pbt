@@ -99,6 +99,7 @@ func TestMain(m *testing.M) {
 }
 
 func TestCheckReportsSavesAndReplays(t *testing.T) {
+	defaultFlags(t)
 	dir := t.TempDir()
 	prop := func(t *T) {
 		xs := SliceOf(Int()).Draw(t, "xs")
@@ -293,6 +294,7 @@ var nestedPair = Custom("pair", func(t *T) [2]int {
 })
 
 func TestReportNestsLabeledDrawsUnderTheirParent(t *testing.T) {
+	defaultFlags(t)
 	var drawLine int
 	prop := func(t *T) {
 		nestedPair.Draw(t, "pair")
@@ -337,6 +339,7 @@ func TestReportNestsLabeledDrawsUnderTheirParent(t *testing.T) {
 }
 
 func TestReportMarksADrawThatDidNotFinish(t *testing.T) {
+	defaultFlags(t)
 	tb := &fakeTB{name: "TestUndrawn"}
 	Check(tb, func(t *T) {
 		Custom("bad", func(t *T) int {
@@ -351,6 +354,7 @@ func TestReportMarksADrawThatDidNotFinish(t *testing.T) {
 }
 
 func TestReplayFileAndNoReplay(t *testing.T) {
+	defaultFlags(t)
 	dir := t.TempDir()
 	failing := func(t *T) {
 		if xs := SliceOf(Int()).Draw(t, "xs"); len(xs) >= 2 {

@@ -52,6 +52,11 @@ cd examples && go vet ./... && go test -race ./... # the examples module
 cd bench && go vet ./...                           # the benchmark module
 ```
 
+The root package tests must pass with `-pbt.v`, `-pbt.checks`, `-pbt.startsize`,
+`-pbt.maxsize`, `-pbt.searchsteps` and `-pbt.failures`.
+Call `defaultFlags(t)` first in tests that assert on what a run logs or
+finds, and let tests that only check a property follow the flags.
+
 The parallel tests are meant to run under `-race`. Tests named
 `...IsCaught` or `...AreCaught` run a planted bug through `pbt.CheckFails`
 and assert on the kind and the report of each failure; they use `pbt.Seed(1)`, so a change to the

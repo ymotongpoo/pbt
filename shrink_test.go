@@ -12,7 +12,9 @@ import (
 // failure and returns the minimal test case.
 func counterexample(t *testing.T, prop Property, opts ...Option) *T {
 	t.Helper()
-	cfg, err := newConfig(append([]Option{Seed(20261031), Checks(2000), NoSave()}, opts...))
+	cfg, err := newConfig(append([]Option{Seed(20261031), Checks(2000),
+		Sizes(defaultStartSize, defaultMaxSize), SearchSteps(defaultSearchSteps),
+		MaxFailures(1), NoSave()}, opts...))
 	if err != nil {
 		t.Fatal(err)
 	}

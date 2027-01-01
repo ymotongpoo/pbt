@@ -94,6 +94,7 @@ func TestCoverageSeedScheduling(t *testing.T) {
 }
 
 func TestCoverageSearchScheduling(t *testing.T) {
+	defaultFlags(t)
 	cfg, _ := newConfig([]Option{Seed(1), Checks(6), CoverageGuided()})
 	var cases []*T
 	reads := 0
@@ -217,6 +218,7 @@ func TestCoverageExistsIgnoresGuidance(t *testing.T) {
 }
 
 func TestCoverageReport(t *testing.T) {
+	defaultFlags(t)
 	for _, verbose := range []bool{false, true} {
 		for _, fail := range []bool{false, true} {
 			cfg, _ := newConfig([]Option{Seed(1), Checks(3), CoverageGuided()})

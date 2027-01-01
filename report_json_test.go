@@ -39,6 +39,7 @@ func readReports(t *testing.T, path string) []jsonReport {
 	return reports
 }
 func TestReportJSONOutcomes(t *testing.T) {
+	defaultFlags(t)
 	for _, mode := range []string{"passed", "failed", "gave_up", "no_witness", "witness", "error", "replay_error", "health", "coverage"} {
 		t.Run(mode, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "report.jsonl")
@@ -115,6 +116,7 @@ func TestReportJSONOutcomes(t *testing.T) {
 	}
 }
 func TestReportJSONStatisticsAndBudget(t *testing.T) {
+	defaultFlags(t)
 	synctest.Test(t, func(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "report.jsonl")
 		Check(&fakeTB{name: t.Name()}, func(pt *T) {
@@ -180,6 +182,15 @@ func setSearchFlags(t *testing.T, checks, startSize, maxSize, search, failures i
 	setReportFlag(t, flagMaxSize, maxSize)
 	setReportFlag(t, flagSearch, search)
 	setReportFlag(t, flagFailures, failures)
+}
+
+// defaultFlags restores the built-in search and verbosity settings for
+// tests that assert on what a run logs or finds. setSearchFlags also
+// clears the environment variables that would override these defaults.
+func defaultFlags(t *testing.T) {
+	t.Helper()
+	setSearchFlags(t, defaultChecks, defaultStartSize, defaultMaxSize, defaultSearchSteps, 1)
+	setFlagVar(t, flagV, false)
 }
 
 func TestShellQuote(t *testing.T) {
@@ -335,6 +346,7 @@ func TestReportJSONMultipleSavedAndReplay(t *testing.T) {
 }
 
 func TestReportJSONPassingSavedCase(t *testing.T) {
+	defaultFlags(t)
 	dir := t.TempDir()
 	path := filepath.Join(dir, "report.jsonl")
 	prop := func(pt *T) { Just(12).Draw(pt, "x") }

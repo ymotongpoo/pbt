@@ -46,6 +46,7 @@ func TestTimeStaysInRangeForArbitraryChoices(t *testing.T) {
 }
 
 func TestTimeCoversCalendarEdges(t *testing.T) {
+	defaultFlags(t)
 	Check(t, func(pt *T) {
 		v := Time().Draw(pt, "v")
 		next := v.Add(1)
@@ -61,6 +62,7 @@ func TestTimeCoversCalendarEdges(t *testing.T) {
 }
 
 func TestTimeRangeSnapsToZoneTransitions(t *testing.T) {
+	defaultFlags(t)
 	ny, err := time.LoadLocation("America/New_York")
 	if err != nil {
 		t.Fatal(err)
@@ -100,6 +102,7 @@ func TestTimeRangePanicsOnReversedBounds(t *testing.T) {
 }
 
 func TestDurationRange(t *testing.T) {
+	defaultFlags(t)
 	lo, hi := -90*time.Minute, 36*time.Hour+7
 	forArbitraryChoices(t, DurationRange(lo, hi), 3000, func(d time.Duration) string {
 		if d < lo || d > hi {

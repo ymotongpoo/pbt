@@ -82,6 +82,7 @@ func TestSignatureOverridesStatefulCommand(t *testing.T) {
 }
 
 func TestSignatureShrinkAndMultipleFailures(t *testing.T) {
+	defaultFlags(t)
 	prop := func(pt *T) {
 		x := IntRange(0, 100).Draw(pt, "x")
 		pt.Signature("small")
@@ -124,6 +125,7 @@ func TestSignatureSavedSuffix(t *testing.T) {
 }
 
 func TestSignatureFlakyIdentity(t *testing.T) {
+	defaultFlags(t)
 	for _, changed := range []bool{false, true} {
 		calls := 0
 		tb := healthRun(func(pt *T) {

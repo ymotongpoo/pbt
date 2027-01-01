@@ -52,6 +52,7 @@ func causalCounter() Property {
 }
 
 func TestCausalityFindsPlantingStepAndIsDeterministic(t *testing.T) {
+	defaultFlags(t)
 	run := func() string {
 		prop := causalCounter()
 		replays, continuations := 0, 0
@@ -93,6 +94,7 @@ func TestCausalityFindsPlantingStepAndIsDeterministic(t *testing.T) {
 }
 
 func TestCausalitySkipsUnstableFailure(t *testing.T) {
+	defaultFlags(t)
 	for _, outcome := range []string{"pass", "discard", "different failure"} {
 		t.Run(outcome, func(t *testing.T) {
 			calls := 0
@@ -117,6 +119,7 @@ func TestCausalitySkipsUnstableFailure(t *testing.T) {
 }
 
 func TestCausalityOffPreservesOutputAndChoices(t *testing.T) {
+	defaultFlags(t)
 	prop := causalCounter()
 	run := func(opts ...Option) (*fakeTB, [][]uint64) {
 		var choices [][]uint64
@@ -252,6 +255,7 @@ func TestCausalityScopeAndOptions(t *testing.T) {
 }
 
 func TestCausalityOnlyFirstFailureIncludingReplay(t *testing.T) {
+	defaultFlags(t)
 	dir := t.TempDir()
 	opts := []Option{Seed(1), MaxFailures(2), Causality(8), TestdataDir(dir)}
 	prop := func(pt *T) {
@@ -316,6 +320,7 @@ func TestCausalityLongTraceBudget(t *testing.T) {
 }
 
 func TestCausalityPreservesSavedCounterexample(t *testing.T) {
+	defaultFlags(t)
 	run := func(n int) string {
 		dir := t.TempDir()
 		tb := &fakeTB{name: "saved"}

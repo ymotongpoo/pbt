@@ -49,6 +49,7 @@ func TestHealthFilterDiscards(t *testing.T) {
 }
 
 func TestHealthFilterValuesAndOptions(t *testing.T) {
+	defaultFlags(t)
 	for _, mode := range []string{"warn", "fail", "ignore", "ignore-first"} {
 		t.Run(mode, func(t *testing.T) {
 			n := 0
@@ -119,6 +120,7 @@ func TestHealthSlow(t *testing.T) {
 }
 
 func TestHealthFlaky(t *testing.T) {
+	defaultFlags(t)
 	for _, outcome := range []string{"passed", "failed elsewhere", "discarded"} {
 		t.Run(outcome, func(t *testing.T) {
 			n := 0
@@ -145,6 +147,7 @@ func TestHealthFlaky(t *testing.T) {
 }
 
 func TestHealthShrinkBudget(t *testing.T) {
+	defaultFlags(t)
 	tb := healthRun(func(pt *T) {
 		SliceOfN(Int(), 10, 10).Draw(pt, "xs")
 		time.Sleep(3 * time.Millisecond)
@@ -160,6 +163,7 @@ func TestHealthShrinkBudget(t *testing.T) {
 }
 
 func TestHealthQuietAndRandomness(t *testing.T) {
+	defaultFlags(t)
 	for _, opts := range [][]Option{nil, {CheckHealth()}, {IgnoreHealth(HealthFilter, HealthLarge, HealthSlow)}} {
 		tb := healthRun(func(pt *T) { n := Int().Draw(pt, ""); pt.Assume(n%3 != 0) }, opts...)
 		// A moderate rejection rate is useful, not unhealthy.
@@ -223,6 +227,7 @@ func TestHealthThresholdBoundaries(t *testing.T) {
 }
 
 func TestHealthFailingTrailerAndIgnore(t *testing.T) {
+	defaultFlags(t)
 	for _, ignore := range []bool{false, true} {
 		n := 0
 		opts := []Option{}
@@ -244,6 +249,7 @@ func TestHealthFailingTrailerAndIgnore(t *testing.T) {
 }
 
 func TestHealthFlakySavedEvenWhenIgnored(t *testing.T) {
+	defaultFlags(t)
 	dir := t.TempDir()
 	n := 0
 	tb := &fakeTB{name: "flaky"}

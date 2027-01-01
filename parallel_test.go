@@ -63,6 +63,7 @@ func TestParallelCounterHolds(t *testing.T) {
 }
 
 func TestParallelRaceIsCaught(t *testing.T) {
+	defaultFlags(t)
 	tb := &fakeTB{name: "TestRace"}
 	Check(tb, counterProperty(true), Seed(1), NoSave(), Checks(300))
 	if len(tb.errors) != 1 {

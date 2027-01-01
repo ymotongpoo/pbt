@@ -54,6 +54,7 @@ func shrinkStream(t *testing.T, seed uint64) ([]string, bool) {
 }
 
 func TestShrinkTriesTheSameCandidatesForTheSameSeed(t *testing.T) {
+	defaultFlags(t)
 	found := 0
 	for seed := uint64(1); seed <= 200 && found < 5; seed++ {
 		first, ok := shrinkStream(t, seed)

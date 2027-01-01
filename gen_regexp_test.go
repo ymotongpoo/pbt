@@ -73,6 +73,7 @@ func TestStringMatchingShrinks(t *testing.T) {
 }
 
 func TestStringMatchingCovers(t *testing.T) {
+	defaultFlags(t)
 	Check(t, func(pt *T) {
 		s := StringMatching(`[a-z]{1,10}`).Draw(pt, "s")
 		pt.Cover(len(s) == 1, 5, "shortest")

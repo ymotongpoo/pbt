@@ -14,6 +14,7 @@ import (
 )
 
 func TestMakeStandardTypes(t *testing.T) {
+	defaultFlags(t)
 	type standard struct {
 		Time    time.Time
 		Zone    *time.Location

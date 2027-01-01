@@ -103,6 +103,7 @@ func firstFailure(t *testing.T, c shrinkCase, seed uint64) (*runner, *T) {
 }
 
 func TestShrinkerProperties(t *testing.T) {
+	defaultFlags(t)
 	for _, c := range shrinkCases {
 		for seed := uint64(1); seed <= 5; seed++ {
 			r, fail := firstFailure(t, c, seed)

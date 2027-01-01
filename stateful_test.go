@@ -89,6 +89,7 @@ func cacheProperty(modelSize, realSize int) Property {
 }
 
 func TestCacheHolds(t *testing.T) {
+	defaultFlags(t)
 	tb := &fakeTB{name: "TestCache"}
 	Check(tb, cacheProperty(3, 3), Seed(1), NoSave())
 	if len(tb.errors) != 0 {
