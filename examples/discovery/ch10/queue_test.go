@@ -198,7 +198,7 @@ func TestExecutionOrder(t *testing.T) {
 		prog := pbt.Commands(init, a, pbt.Length(2, 2)).Draw(t, "cmds")
 		log("|")
 		prog.RunSequential(t)
-	}, pbt.Checks(1), pbt.NoSave(), pbt.NoReplay())
+	}, pbt.Checks(1), pbt.Budget(0), pbt.NoSave(), pbt.NoReplay())
 	got := strings.Join(events, " ")
 	want := "init gen Pre Next gen Pre Next | init Pre Run Post Next Pre Run Post Next"
 	if got != want {
@@ -255,7 +255,7 @@ func TestTrace(t *testing.T) {
 		init := func() { open, step = nil, 0 }
 		pbt.Commands(init, commands, pbt.Length(4, 4)).Draw(t, "cmds").RunSequential(t)
 		log = append(log, fmt.Sprintf("after=%v", open))
-	}, pbt.Checks(1), pbt.NoSave(), pbt.NoReplay())
+	}, pbt.Checks(1), pbt.Budget(0), pbt.NoSave(), pbt.NoReplay())
 	want := []string{
 		"issue got=1 before=[]",
 		"issue got=2 before=[var1]",

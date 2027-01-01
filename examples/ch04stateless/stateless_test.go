@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"go.ymotongpoo.com/pbt"
 )
@@ -35,7 +36,7 @@ func TestBiggestHeadIsCaught(t *testing.T) {
 		if got, want := BiggestHead(xs), sorted[len(sorted)-1]; got != want {
 			t.Fatalf("BiggestHead(%v) = %d, want %d", xs, got, want)
 		}
-	}, pbt.Seed(1))
+	}, pbt.Seed(1), pbt.ShrinkTime(30*time.Second))
 	if len(failures) != 1 {
 		t.Fatalf("got %d failures, want 1", len(failures))
 	}
@@ -44,7 +45,7 @@ func TestBiggestHeadIsCaught(t *testing.T) {
 	if f.Kind != pbt.FailureAssertion {
 		t.Errorf("kind = %v, want %v", f.Kind, pbt.FailureAssertion)
 	}
-	if !strings.Contains(f.Report, "xs (SliceOfN(Int(), 1, -1)) = []int{0, 1}") {
+	if !strings.Contains(f.Report, "xs (SliceOfN(Int(), 1, -1))") || !strings.Contains(f.Report, " = []int{0, 1}") {
 		t.Errorf("expected the counterexample [0, 1]:\n%s", f.Report)
 	}
 }

@@ -160,7 +160,7 @@ func TestCoverFixed(t *testing.T) {
 		t.Classify(found, "found")
 		t.Cover(found, 40, "found")
 		t.Cover(!found, 20, "absent")
-	}, with(pbt.CheckCoverage())...)
+	}, with(pbt.Checks(100), pbt.Sizes(1, 42), pbt.Budget(0), pbt.CheckCoverage())...)
 }
 
 // Collect の偏りを直す

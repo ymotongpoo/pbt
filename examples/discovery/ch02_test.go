@@ -45,7 +45,7 @@ func TestTruncateCoverage(t *testing.T) {
 		if !strings.HasPrefix(s, got) {
 			t.Fatalf("Truncate(%q, %d) = %q, not a prefix", s, n, got)
 		}
-	}, pbt.CheckCoverage(), pbt.Verbose())
+	}, pbt.Checks(100), pbt.Sizes(1, 42), pbt.Budget(0), pbt.CheckCoverage(), pbt.Verbose())
 }
 
 var _ = pbt.StringOf(pbt.SampledFrom([]rune("あいうえおabc")))

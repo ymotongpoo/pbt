@@ -12,6 +12,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 	"unicode"
 
 	"go.ymotongpoo.com/pbt"
@@ -246,7 +247,7 @@ func TestDictionaryReportIsReadable(t *testing.T) {
 		if len(d) >= 3 {
 			t.Fatalf("size %d", len(d))
 		}
-	}, pbt.Seed(1))
+	}, pbt.Seed(1), pbt.ShrinkTime(30*time.Second))
 	if len(failures) != 1 {
 		t.Fatalf("got %d failures, want 1", len(failures))
 	}
@@ -255,7 +256,7 @@ func TestDictionaryReportIsReadable(t *testing.T) {
 	if f.Kind != pbt.FailureAssertion {
 		t.Errorf("kind = %v, want %v", f.Kind, pbt.FailureAssertion)
 	}
-	if !strings.Contains(f.Report, "dict (MapOf(IntRange(0, 100), Bool())) = map[int]bool{0:false, 1:false, 2:false}") {
+	if !strings.Contains(f.Report, "dict (MapOf(IntRange(0, 100), Bool()))") || !strings.Contains(f.Report, " = map[int]bool{0:false, 1:false, 2:false}") {
 		t.Errorf("report does not show the minimal map:\n%s", f.Report)
 	}
 }

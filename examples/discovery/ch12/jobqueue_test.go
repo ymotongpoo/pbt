@@ -432,7 +432,7 @@ func coverProperty(newQueue func() jobQueue, enqueueWeight, auditWeight int) pbt
 }
 
 func TestCoverEnough(t *testing.T) {
-	pbt.Check(t, coverProperty(func() jobQueue { return &JobQueue{} }, 4, 2), pbt.CheckCoverage(), pbt.Verbose())
+	pbt.Check(t, coverProperty(func() jobQueue { return &JobQueue{} }, 4, 2), pbt.Checks(100), pbt.Sizes(1, 42), pbt.Budget(0), pbt.CheckCoverage(), pbt.Verbose())
 }
 
 // 重みを極端に下げると、要求を満たせず失敗する。

@@ -153,7 +153,7 @@ func TestIndexNoCheckExistingOnlySurvives(t *testing.T) {
 		if got, want := indexNoCheck(xs, v), indexLinear(xs, v); got != want {
 			t.Fatalf("IndexSorted(%v, %d) = %d, model says %d", xs, v, got, want)
 		}
-	}, opt...)
+	}, append(opt, pbt.Sizes(1, 42))...)
 }
 
 // 重複を許す場合：見つけた時点で返す二分探索も仕様上は正しい

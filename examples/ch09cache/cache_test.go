@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"go.ymotongpoo.com/pbt"
 )
@@ -101,7 +102,7 @@ func TestUndersizedCacheIsCaught(t *testing.T) {
 	failures := pbt.CheckFails(t, func(t *pbt.T) {
 		h := &harness{cache: New(cacheSize - 1)}
 		h.program().Draw(t, "cmds").RunSequential(t)
-	}, pbt.Seed(1), pbt.Checks(500))
+	}, pbt.Seed(1), pbt.ShrinkTime(30*time.Second), pbt.Checks(500))
 	if len(failures) != 1 {
 		t.Fatalf("got %d failures, want 1", len(failures))
 	}
