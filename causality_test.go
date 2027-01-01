@@ -217,6 +217,7 @@ func TestCausalityAllDiscardsAtPrefix(t *testing.T) {
 }
 
 func TestCausalityScopeAndOptions(t *testing.T) {
+	defaultFlags(t)
 	old := *flagCausality
 	defer func() { *flagCausality = old }()
 	*flagCausality = 4

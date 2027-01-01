@@ -184,12 +184,16 @@ func setSearchFlags(t *testing.T, checks, startSize, maxSize, search, failures i
 	setReportFlag(t, flagFailures, failures)
 }
 
-// defaultFlags restores the built-in search and verbosity settings for
-// tests that assert on what a run logs or finds. setSearchFlags also
-// clears the environment variables that would override these defaults.
+// defaultFlags gives tests that assert on what a run logs or finds the
+// built-in defaults for all ten suite settings. setSearchFlags also clears
+// the corresponding environment variables until the test ends.
 func defaultFlags(t *testing.T) {
 	t.Helper()
 	setSearchFlags(t, defaultChecks, defaultStartSize, defaultMaxSize, defaultSearchSteps, 1)
+	setFlagVar(t, flagSeed, 0)
+	setFlagVar(t, flagBudget, 0)
+	setFlagVar(t, flagShrinkTime, defaultShrink)
+	setFlagVar(t, flagNoSave, false)
 	setFlagVar(t, flagV, false)
 }
 
@@ -200,7 +204,8 @@ func TestShellQuote(t *testing.T) {
 }
 
 func TestReproduceChecks(t *testing.T) {
-	setSearchFlags(t, 20000, defaultStartSize, defaultMaxSize, defaultSearchSteps, 1)
+	defaultFlags(t)
+	*flagChecks = 20000
 	path := filepath.Join(t.TempDir(), "report.jsonl")
 	tb := &fakeTB{name: "TestRare/a+b"}
 	prop := func(pt *T) {
@@ -238,6 +243,7 @@ func TestReproduceChecks(t *testing.T) {
 
 func TestReproduceSizeAndSearchFlags(t *testing.T) {
 	setSearchFlags(t, 250, 5, 60, 234, 1)
+	setFlagVar(t, flagBudget, 0)
 	for _, tc := range []struct {
 		name string
 		opts []Option
@@ -261,7 +267,8 @@ func TestReproduceSizeAndSearchFlags(t *testing.T) {
 }
 
 func TestReportJSONMultipleSavedAndReplay(t *testing.T) {
-	setSearchFlags(t, defaultChecks, defaultStartSize, 60, defaultSearchSteps, 1)
+	defaultFlags(t)
+	*flagMaxSize = 60
 	path := filepath.Join(t.TempDir(), "report.jsonl")
 	dir := filepath.Join(t.TempDir(), "pbt's cases")
 	tb := &fakeTB{name: t.Name()}
@@ -465,6 +472,7 @@ func TestReportJSONConcurrentAppend(t *testing.T) {
 	}
 }
 func TestReportJSONWriteErrorAndDisabled(t *testing.T) {
+	defaultFlags(t)
 	tb := &fakeTB{}
 	Check(tb, func(pt *T) {}, ReportJSON(t.TempDir()), Seed(1), NoSave(), NoReplay(), Checks(1))
 	if len(tb.errors) != 1 || !strings.Contains(tb.errors[0], "cannot write JSON report") {
@@ -494,6 +502,7 @@ func TestReportJSONWriteErrorAndDisabled(t *testing.T) {
 }
 
 func TestReportJSONDrawLimitsAndFlagError(t *testing.T) {
+	defaultFlags(t)
 	path := filepath.Join(t.TempDir(), "report.jsonl")
 	g := Custom("nested", func(pt *T) string { Just("inner").Draw(pt, "child"); return "abcdef" })
 	Check(&fakeTB{name: t.Name()}, func(pt *T) { g.Draw(pt, "value"); Just("second").Draw(pt, "value"); pt.Error("failure") },
@@ -516,7 +525,7 @@ func reportedFailure(t *testing.T, prop Property, opts ...Option) (jsonCase, str
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "report.jsonl")
 	tb := &fakeTB{name: t.Name()}
-	Check(tb, prop, append([]Option{ReportJSON(path), Seed(1), NoSave(), NoReplay(), Checks(1), ShrinkTime(0)}, opts...)...)
+	Check(tb, prop, append([]Option{ReportJSON(path), Seed(1), NoSave(), NoReplay(), Checks(1), Budget(0), ShrinkTime(0)}, opts...)...)
 	reports := readReports(t, path)
 	if len(reports) != 1 || reports[0].Status != "failed" || len(reports[0].Failures) != 1 || len(tb.errors) != 1 {
 		t.Fatalf("expected one failure, got %+v and %q", reports, tb.errors)
@@ -707,6 +716,7 @@ func TestReportJSONFirstStatefulFailure(t *testing.T) {
 }
 
 func TestReportJSONWitnessLogs(t *testing.T) {
+	defaultFlags(t)
 	path := filepath.Join(t.TempDir(), "report.jsonl")
 	tb := &fakeTB{name: t.Name()}
 	CheckExists(tb, func(pt *T) {
@@ -724,6 +734,7 @@ func TestReportJSONWitnessLogs(t *testing.T) {
 }
 
 func TestReportJSONReplayFileAbsoluteAndRelative(t *testing.T) {
+	defaultFlags(t)
 	t.Chdir(t.TempDir())
 	opts := []Option{TestdataDir("td"), Seed(1), Checks(1), ShrinkTime(0)}
 	Check(&fakeTB{name: t.Name()}, func(pt *T) { Just(3).Draw(pt, "x"); pt.Fatal("broken") }, opts...)
@@ -745,6 +756,7 @@ func TestReportJSONReplayFileAbsoluteAndRelative(t *testing.T) {
 }
 
 func TestReportJSONDoesNotEscapeHTML(t *testing.T) {
+	defaultFlags(t)
 	path := filepath.Join(t.TempDir(), "report.jsonl")
 	type point struct{ X int }
 	Check(&fakeTB{name: t.Name()}, func(pt *T) {

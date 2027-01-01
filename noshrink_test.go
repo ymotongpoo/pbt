@@ -22,6 +22,7 @@ func TestNoShrinkPreservesUnconditionallyFailingValue(t *testing.T) {
 }
 
 func TestNoShrinkKeepsSurvivingCollectionElements(t *testing.T) {
+	defaultFlags(t)
 	for _, minLen := range []int{0, 1, 3} {
 		g := SliceOfN(NoShrink(IntRange(10, 1000)), minLen, 3)
 		cfg, _ := newConfig([]Option{NoSave()})

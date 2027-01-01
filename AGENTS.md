@@ -52,10 +52,13 @@ cd examples && go vet ./... && go test -race ./... # the examples module
 cd bench && go vet ./...                           # the benchmark module
 ```
 
-The root package tests must pass with `-pbt.v`, `-pbt.checks`, `-pbt.startsize`,
-`-pbt.maxsize`, `-pbt.searchsteps` and `-pbt.failures`.
-Call `defaultFlags(t)` first in tests that assert on what a run logs or
-finds, and let tests that only check a property follow the flags.
+Run `./test-suite-env.sh` to check the root and examples modules under the
+ten `PBT_*` settings, or pass individual settings such as `PBT_CHECKS=1000`.
+The root package tests must also pass with the corresponding `-pbt.*` flags.
+In package `pbt`, call `defaultFlags(t)` first in tests that assert on what
+a run logs or finds. In other packages, fix the settings those assertions
+depend on with options or `t.Setenv`. The guide listings use the built-in
+defaults. Let tests that only check a property follow the suite settings.
 
 The parallel tests are meant to run under `-race`. Tests named
 `...IsCaught` or `...AreCaught` run a planted bug through `pbt.CheckFails`

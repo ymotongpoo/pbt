@@ -214,11 +214,13 @@ func generatorProperty(IndexSorted func([]int, int) int) pbt.Property {
 	}
 }
 
+// この2つのテストでは、長いスライスのほとんどを Assume で捨てるため、
+// 破棄回数の上限を超えないように試行回数とサイズを固定します。
 func TestAssumeOK(t *testing.T) {
-	pbt.Check(t, assumeProperty(indexSortedOK), append(noSave, pbt.Verbose(), pbt.Seed(1))...)
+	pbt.Check(t, assumeProperty(indexSortedOK), append(noSave, pbt.Verbose(), pbt.Seed(1), pbt.Checks(100), pbt.Sizes(1, 42))...)
 }
 func TestAssumeBadSurvives(t *testing.T) {
-	pbt.Check(t, assumeProperty(indexSortedBad), append(noSave, pbt.Seed(1))...)
+	pbt.Check(t, assumeProperty(indexSortedBad), append(noSave, pbt.Seed(1), pbt.Checks(100), pbt.Sizes(1, 42))...)
 }
 func TestGeneratorOK(t *testing.T) {
 	pbt.Check(t, generatorProperty(indexSortedOK), append(noSave, pbt.Verbose())...)

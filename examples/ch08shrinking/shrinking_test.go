@@ -86,7 +86,7 @@ func TestFailingInJulyShrinksToJuly1970(t *testing.T) {
 		if dt.date.m == 7 {
 			t.Fatalf("%s", toStr(dt))
 		}
-	}, pbt.Seed(1))
+	}, pbt.Seed(1), pbt.ShrinkTime(30*time.Second))
 	if len(failures) != 1 {
 		t.Fatalf("got %d failures, want 1", len(failures))
 	}
@@ -166,7 +166,7 @@ func TestConcatenationShrinksToAPart(t *testing.T) {
 		if xs := concat.Draw(t, "xs"); len(xs) >= 2 {
 			t.Fatalf("len %d", len(xs))
 		}
-	}, pbt.Seed(1))
+	}, pbt.Seed(1), pbt.ShrinkTime(30*time.Second))
 	if len(failures) != 1 {
 		t.Fatalf("got %d failures, want 1", len(failures))
 	}
@@ -216,7 +216,7 @@ func TestMealShrinksToOneDairyItem(t *testing.T) {
 				t.Fatalf("dairy: %v", food)
 			}
 		}
-	}, pbt.Seed(1))
+	}, pbt.Seed(1), pbt.ShrinkTime(30*time.Second))
 	if len(failures) != 1 {
 		t.Fatalf("got %d failures, want 1", len(failures))
 	}

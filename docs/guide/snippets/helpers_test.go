@@ -5,11 +5,25 @@ package snippets
 
 import (
 	"fmt"
+	"os"
 	"strings"
 	"testing"
 
 	"go.ymotongpoo.com/pbt"
 )
+
+// The guide quotes reports from runs with the built-in defaults.
+func TestMain(m *testing.M) {
+	for _, name := range []string{
+		"PBT_CHECKS", "PBT_SEED", "PBT_BUDGET", "PBT_STARTSIZE", "PBT_MAXSIZE",
+		"PBT_SEARCHSTEPS", "PBT_SHRINKTIME", "PBT_FAILURES", "PBT_NOSAVE", "PBT_V",
+	} {
+		if err := os.Unsetenv(name); err != nil {
+			panic(err)
+		}
+	}
+	os.Exit(m.Run())
+}
 
 // recorder is a TB that keeps what Check reports, so that a listing can show
 // a planted bug being caught without failing the suite.

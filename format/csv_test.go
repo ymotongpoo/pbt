@@ -108,7 +108,7 @@ func TestRFC4180CSV(t *testing.T) {
 		pt.Cover(cr, 10, "embedded CR")
 		pt.Cover(quote, 10, "doubled quote")
 		pt.Cover(comma, 10, "quoted comma")
-	}, pbt.Seed(1), pbt.Checks(2000), pbt.NoSave(), pbt.CheckCoverage())
+	}, coverageOptions(2000)...)
 	if s := minimalOf(t, g, always); s != "" {
 		t.Errorf("minimum %q", s)
 	}

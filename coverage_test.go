@@ -132,6 +132,7 @@ func TestCoverageSearchScheduling(t *testing.T) {
 }
 
 func TestCoverageTargetedPrecedence(t *testing.T) {
+	defaultFlags(t)
 	run := func(guided bool) [][]uint64 {
 		cfg, _ := newConfig([]Option{Seed(1), Checks(5), SearchSteps(30)})
 		cfg.coverage = guided
@@ -159,6 +160,7 @@ func TestCoverageTargetedPrecedence(t *testing.T) {
 }
 
 func TestCoverageUnavailable(t *testing.T) {
+	defaultFlags(t)
 	if testing.CoverMode() != "" {
 		t.Skip("requires an uninstrumented test binary")
 	}
@@ -208,6 +210,7 @@ func TestCoverageOptionAndFlag(t *testing.T) {
 }
 
 func TestCoverageExistsIgnoresGuidance(t *testing.T) {
+	defaultFlags(t)
 	cfg, _ := newConfig([]Option{Seed(1), Checks(3), CoverageGuided()})
 	tb := &fakeTB{}
 	r := &runner{tb: tb, cfg: cfg, exists: true, prop: func(c *T) { c.Fail() }}

@@ -37,6 +37,7 @@ func TestConjunctionFailureSurvivesLaterDiscard(t *testing.T) {
 }
 
 func TestConjunctionDoesNotPassByDiscardingFailures(t *testing.T) {
+	defaultFlags(t)
 	tb := &fakeTB{name: t.Name()}
 	Check(tb, func(t *T) {
 		bad := Bool().Draw(t, "bad")

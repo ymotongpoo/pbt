@@ -77,7 +77,7 @@ func TestLanguageTags(t *testing.T) {
 				pt.Cover(m[5] != "", 10, "extensions")
 				pt.Cover(strings.Contains(m[1], "-"), 1, "extlang")
 				pt.Cover(strings.Contains(lo, "-x-"), 5, "private suffix")
-			}, pbt.Seed(1), pbt.Checks(2000), pbt.NoSave(), pbt.CheckCoverage())
+			}, coverageOptions(2000)...)
 			if s := minimalOf(t, g, always); s != "aa" {
 				t.Errorf("minimum %q", s)
 			}

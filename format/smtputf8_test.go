@@ -117,7 +117,7 @@ func TestSMTPUTF8Coverage(t *testing.T) {
 			}
 			pt.Cover(found, 10, string(rune('0'+n))+"-byte scalar")
 		}
-	}, pbt.Seed(1), pbt.Checks(4000), pbt.NoSave(), pbt.CheckCoverage())
+	}, coverageOptions(4000)...)
 }
 
 func TestSMTPUTF8NetMail(t *testing.T) {

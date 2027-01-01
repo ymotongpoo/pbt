@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 	"testing/synctest"
+	"time"
 
 	"go.ymotongpoo.com/pbt"
 )
@@ -165,7 +166,7 @@ func TestSelfTransferIsCaught(t *testing.T) {
 	failures := pbt.CheckFails(t, func(t *pbt.T) {
 		h := &harness{ledger: newLedger(Options{AllowSelfTransfer: true})}
 		h.program().Draw(t, "cmds").RunSequential(t)
-	}, pbt.Seed(1))
+	}, pbt.Seed(1), pbt.ShrinkTime(30*time.Second))
 	if len(failures) != 1 {
 		t.Fatalf("got %d failures, want 1", len(failures))
 	}
@@ -181,7 +182,7 @@ func TestSelfTransferIsCaught(t *testing.T) {
 	failures = pbt.CheckFails(t, func(t *pbt.T) {
 		h := &harness{ledger: newLedger(Options{AllowSelfTransfer: true})}
 		pbt.Commands(nil, h.invariants).Draw(t, "cmds").RunSequential(t)
-	}, pbt.Seed(1))
+	}, pbt.Seed(1), pbt.ShrinkTime(30*time.Second))
 	if len(failures) != 1 {
 		t.Fatalf("got %d failures, want 1", len(failures))
 	}

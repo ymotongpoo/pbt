@@ -96,6 +96,7 @@ func TestCheckExistsFindsAndShrinksAWitness(t *testing.T) {
 }
 
 func TestCheckExistsReportsMissingWitness(t *testing.T) {
+	defaultFlags(t)
 	tb := &fakeTB{name: "TestNoWitness"}
 	CheckExists(tb, func(t *T) {
 		Int().Draw(t, "x")

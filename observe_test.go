@@ -69,6 +69,7 @@ func readObservations(t *testing.T, dir, name string) ([]observationCase, []obse
 	return cases, infos
 }
 func TestObservationsTimingFeaturesAndTarget(t *testing.T) {
+	defaultFlags(t)
 	synctest.Test(t, func(t *testing.T) {
 		dir := t.TempDir()
 		reportPath := filepath.Join(t.TempDir(), "run.jsonl")
@@ -135,6 +136,7 @@ func TestObservationsTimingFeaturesAndTarget(t *testing.T) {
 	})
 }
 func TestObservationsClassifyPerCase(t *testing.T) {
+	defaultFlags(t)
 	dir := t.TempDir()
 	tb := &fakeTB{name: t.Name()}
 	conditions := [][]bool{{false, true, false}, {false, false}, nil}
@@ -165,6 +167,7 @@ func TestObservationsClassifyPerCase(t *testing.T) {
 }
 
 func TestObservationsCollectCallOrder(t *testing.T) {
+	defaultFlags(t)
 	dir := t.TempDir()
 	tb := &fakeTB{name: t.Name()}
 	values := [][]any{{"tag", 7, ""}, {7}, nil}
@@ -241,6 +244,7 @@ func TestObservationsFailuresShrinksAndReplay(t *testing.T) {
 	}
 }
 func TestObservationsExistentialAndDiscard(t *testing.T) {
+	defaultFlags(t)
 	dir := t.TempDir()
 	calls := 0
 	tb := &fakeTB{name: t.Name()}
@@ -262,6 +266,7 @@ func TestObservationsExistentialAndDiscard(t *testing.T) {
 	}
 }
 func TestObservationsConcurrentLargeLines(t *testing.T) {
+	defaultFlags(t)
 	dir := t.TempDir()
 	// Both names sanitize to the same path, testing colliding parallel appends.
 	names := []string{"collision/a?", "collision/a!"}
@@ -288,6 +293,7 @@ func TestObservationsConcurrentLargeLines(t *testing.T) {
 	}
 }
 func TestObservationsErrorsAndOptions(t *testing.T) {
+	defaultFlags(t)
 	dir := t.TempDir()
 	file := filepath.Join(dir, "file")
 	if err := os.WriteFile(file, []byte("block"), 0o600); err != nil {
@@ -313,6 +319,7 @@ func TestObservationsErrorsAndOptions(t *testing.T) {
 	}
 }
 func TestObservationsPreserveStreamAndDisabledAllocations(t *testing.T) {
+	defaultFlags(t)
 	var draws [2][]int
 	var logs [2][]string
 	for i := range draws {

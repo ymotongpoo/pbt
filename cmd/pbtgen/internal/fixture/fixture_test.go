@@ -99,7 +99,7 @@ func TestGeneratedStandardTypes(t *testing.T) {
 		seenMapped = seenMapped || (len(v.IP) == 16 && v.IP.To4() != nil)
 		seen6 = seen6 || v.IP.To4() == nil
 		nonzero = nonzero || !v.Time.IsZero()
-	}, pbt.Seed(1), pbt.Checks(500), pbt.NoSave())
+	}, pbt.Seed(1), pbt.Checks(500), pbt.Budget(0), pbt.NoSave())
 	if !seen4 || !seenMapped || !seen6 || !nonzero {
 		t.Fatalf("missing forms: %v %v %v %v", seen4, seenMapped, seen6, nonzero)
 	}
@@ -111,8 +111,10 @@ func compareMake[V any](t *testing.T, generated pbt.Gen[V], opts ...pbt.MakeOpti
 	t.Helper()
 	reflected := pbt.Make[V](opts...)
 	for _, size := range []int{0, 1, 10, 100, 1000} {
+		// Both runs must draw the same number of values.
+		run := []pbt.Option{pbt.Seed(1), pbt.Sizes(size, size), pbt.Checks(20), pbt.Budget(0), pbt.NoSave(), pbt.NoReplay()}
 		var want []V
-		pbt.Check(t, func(pt *pbt.T) { want = append(want, reflected.Draw(pt, "")) }, pbt.Seed(1), pbt.Sizes(size, size), pbt.Checks(20), pbt.NoSave(), pbt.NoReplay())
+		pbt.Check(t, func(pt *pbt.T) { want = append(want, reflected.Draw(pt, "")) }, run...)
 		i := 0
 		pbt.Check(t, func(pt *pbt.T) {
 			got := generated.Draw(pt, "")
@@ -120,7 +122,7 @@ func compareMake[V any](t *testing.T, generated pbt.Gen[V], opts ...pbt.MakeOpti
 				pt.Fatalf("size=%d case=%d: generated %#v != Make %#v", size, i, got, want[i])
 			}
 			i++
-		}, pbt.Seed(1), pbt.Sizes(size, size), pbt.Checks(20), pbt.NoSave(), pbt.NoReplay())
+		}, run...)
 	}
 }
 func TestGeneratedMatchesMake(t *testing.T) {

@@ -135,7 +135,16 @@ func (f *fakeTB) Errorf(format string, args ...any) {
 	f.errors = append(f.errors, fmt.Sprintf(format, args...))
 }
 
+// The report tests expect the transitions and shrunk program of a default run.
+func defaultReportSettings(t *testing.T) {
+	t.Helper()
+	for _, name := range []string{"PBT_CHECKS", "PBT_STARTSIZE", "PBT_MAXSIZE", "PBT_FAILURES", "PBT_BUDGET", "PBT_SHRINKTIME"} {
+		t.Setenv(name, "")
+	}
+}
+
 func TestBreakerHolds(t *testing.T) {
+	defaultReportSettings(t)
 	tb := &fakeTB{name: "TestBreaker"}
 	pbt.Check(tb, property(false), pbt.Seed(1), pbt.NoSave())
 	if len(tb.errors) != 0 {
@@ -150,6 +159,7 @@ func TestBreakerHolds(t *testing.T) {
 }
 
 func TestBuggyBreakerIsCaughtWithThreeCommands(t *testing.T) {
+	defaultReportSettings(t)
 	tb := &fakeTB{name: "TestBuggyBreaker"}
 	pbt.Check(tb, property(true), pbt.Seed(1), pbt.NoSave(), pbt.Checks(500))
 	if len(tb.errors) != 1 {

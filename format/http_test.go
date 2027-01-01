@@ -65,7 +65,7 @@ func TestHTTPFields(t *testing.T) {
 				pt.Cover(strings.ContainsRune(s, c), 1, string(c))
 			}
 			pt.Cover(strings.ContainsAny(s, "ABCDEFGHIJKLMNOPQRSTUVWXYZ"), 10, "upper case")
-		}, pbt.Seed(1), pbt.Checks(2000), pbt.NoSave(), pbt.CheckCoverage())
+		}, coverageOptions(2000)...)
 		checkValid(t, g, func(s string) string {
 			if s == "" || takeHTTPToken(s) != s {
 				return "not token"
@@ -106,7 +106,7 @@ func TestHTTPFields(t *testing.T) {
 			if g.String() == "RFC9110FieldValue()" {
 				pt.Cover(obs, 60, "obs-text")
 			}
-		}, pbt.Seed(1), pbt.Checks(2000), pbt.NoSave(), pbt.CheckCoverage())
+		}, coverageOptions(2000)...)
 	}
 }
 func TestCookies(t *testing.T) {
@@ -139,7 +139,7 @@ func TestCookies(t *testing.T) {
 						pt.Cover(strings.Contains(lo, "; "+a), 10, a)
 					}
 				}
-			}, pbt.Seed(1), pbt.Checks(2000), pbt.NoSave(), pbt.CheckCoverage())
+			}, coverageOptions(2000)...)
 			if s := minimalOf(t, g, always); s != "a=" {
 				t.Errorf("minimum %q", s)
 			}

@@ -135,7 +135,7 @@ func TestLimiter(t *testing.T) {
 func TestEagerSweepIsCaught(t *testing.T) {
 	failures := pbt.CheckFails(t, func(t *pbt.T) {
 		newHarness(Options{EagerSweep: true}).program().Draw(t, "cmds").RunSequential(t)
-	}, pbt.Seed(1))
+	}, pbt.Seed(1), pbt.ShrinkTime(30*time.Second))
 	if len(failures) != 1 {
 		t.Fatalf("got %d failures, want 1", len(failures))
 	}

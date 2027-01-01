@@ -51,7 +51,7 @@ func TestEncodings(t *testing.T) {
 				}
 				pt.Cover(s == "", 1, "empty")
 				pt.Cover(len(b) > 0, 50, "nonempty")
-			}, pbt.Seed(1), pbt.Checks(2000), pbt.NoSave(), pbt.CheckCoverage())
+			}, coverageOptions(2000)...)
 			if s := minimalOf(t, tc.g, always); s != "" {
 				t.Errorf("minimum %q", s)
 			}

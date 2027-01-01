@@ -118,7 +118,7 @@ func TestMediaTypes(t *testing.T) {
 					pt.Cover(obs, 10, "obs-text")
 					pt.Cover(strings.Contains(s, "\t"), 10, "HTAB")
 				}
-			}, pbt.Seed(1), pbt.Checks(2000), pbt.NoSave(), pbt.CheckCoverage())
+			}, coverageOptions(2000)...)
 			if s := minimalOf(t, g, always); s != "a/a" {
 				t.Errorf("minimum %q", s)
 			}

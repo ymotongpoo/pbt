@@ -32,7 +32,7 @@ func TestGrandfatheredCoverage(t *testing.T) {
 		}
 		pt.Cover(s != strings.ToLower(s) && s != strings.ToUpper(s), 30, "mixed case")
 		pt.Cover(s == strings.ToUpper(s), 1, "upper case")
-	}, pbt.Seed(1), pbt.Checks(4000), pbt.NoSave(), pbt.CheckCoverage())
+	}, coverageOptions(4000)...)
 }
 
 func TestTierShrinkForms(t *testing.T) {
@@ -51,19 +51,6 @@ func TestTierShrinkForms(t *testing.T) {
 		{JSONPointer(), func(s string) bool { return s != "" }, "/"},
 		{JSONPointerFragment(), func(s string) bool { return s != "#" }, "#/"},
 	} {
-		for seed := uint64(1); seed <= 10; seed++ {
-			got := ""
-			found := false
-			pbt.Check(quietTB{t.Name()}, func(pt *pbt.T) {
-				s := tc.g.Draw(pt, "")
-				pt.OnFail(func() { got = s; found = true })
-				if tc.fails(s) {
-					pt.Fail()
-				}
-			}, pbt.Seed(seed), pbt.Checks(2000), pbt.NoSave())
-			if !found || got != tc.want {
-				t.Errorf("%s seed %d: %q, want %q", tc.g, seed, got, tc.want)
-			}
-		}
+		shrinksTo(t, tc.g, tc.fails, tc.want)
 	}
 }

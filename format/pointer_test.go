@@ -58,7 +58,7 @@ func TestJSONPointers(t *testing.T) {
 				if fragment {
 					pt.Cover(strings.Contains(s, "%"), 25, "percent encoding")
 				}
-			}, pbt.Seed(1), pbt.Checks(2000), pbt.NoSave(), pbt.CheckCoverage())
+			}, coverageOptions(2000)...)
 			want := ""
 			if fragment {
 				want = "#"

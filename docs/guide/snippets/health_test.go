@@ -24,10 +24,6 @@ var longNameProperty = func(t *pbt.T) {
 // snippet: end
 
 func TestHealthWarning(t *testing.T) {
-	// The guide quotes the warning of a run with the default number of
-	// checks: with PBT_CHECKS=1000 for a whole module the sizes grow, and
-	// Assume no longer throws most cases away.
-	t.Setenv("PBT_CHECKS", "")
 	logs := passingLogs(t, "TestLongNames", longNameProperty, pbt.Seed(1))
 	mustContain(t, logs, "[pbt] health: HealthFilter:", "most by Assume at health_test.go:")
 	rec := &recorder{name: "TestLongNames"}
